@@ -1,10 +1,10 @@
 # Tempo Board
 
-An animated black and white print board that runs in the browser, after László Moholy-Nagy's *Dynamik der Gross-Stadt*.
+An animated motion board that runs in the browser, after László Moholy-Nagy's *Dynamik der Gross-Stadt*.
 
 ![One full loop of a black and off-white board: columns of arrows, halftones, dot fields, op-art lines, gears and TEMPO type scroll down in steps](docs/loop.gif)
 
-Every board is a grid of tall columns filled with arrows, gears, stripes, numerals, captions and eight families of generated patterns. The columns slide and scroll through an eight-beat loop, stepped at 12 frames per second. Everything is printed in two colors: ink and paper. The same seed and settings always give the same board.
+Every board is a grid of tall columns filled with arrows, gears, stripes, numerals, captions and eight families of generated patterns. The columns slide and scroll through an eight-beat loop, stepped at 12 frames per second. Everything is printed in two colors, ink and paper, and can then be shown as a CRT, LCD or LED screen. The same seed and settings always give the same board.
 
 ## Colors and grids
 
@@ -25,6 +25,28 @@ All eight are drawn by code from a seed, then turned into halftone dots.
 | Macro Glyph | Shadow Fold | Dot Lattice | Woodcut Card |
 |---|---|---|---|
 | ![Huge cropped curves with crosshair marks](docs/patterns/macroglyph.png) | ![Folded planes with striped shadows](docs/patterns/shadowfold.png) | ![Diagonal grid of small solid and hollow dots](docs/patterns/dotlattice.png) | ![Four cards with patterned cloak shapes](docs/patterns/woodcut.png) |
+
+## Screens
+
+A board can stay a print, or be shown on one of three screens. These are full-size details:
+
+| CRT | LCD | LED |
+|---|---|---|
+| ![Detail of the board with scanlines and a soft edge](docs/screens/crt.png) | ![Detail of the board in square pixels with colored edges](docs/screens/lcd.png) | ![Detail of the board in round dots](docs/screens/led.png) |
+
+Six effects work on the print and on every screen. Each has a slider and is off by default.
+
+| Glow | Tear | Datamosh |
+|---|---|---|
+| ![Light spreading from the paper into the black](docs/screens/glow.png) | ![Horizontal bands shifted sideways](docs/screens/tear.png) | ![Blocks of the board displaced and smeared](docs/screens/datamosh.png) |
+
+| Broken panel | Signal noise | RGB split |
+|---|---|---|
+| ![Black patches with blue edges and thin colored lines](docs/screens/broken.png) | ![Snow and jagged edges over the board](docs/screens/signal.png) | ![Red and blue shifted apart around every shape](docs/screens/rgbSplit.png) |
+
+This is [`examples/television.json`](examples/television.json), a CRT with some glow, noise and RGB split:
+
+![Mint green board on a curved screen with ON AIR type](docs/board-television.png)
 
 ## Quick start
 
@@ -77,6 +99,7 @@ Save it as `signal.json` and export it, after the one-time setup in [AGENTS.md](
 - **Patterns:** a mix of all eight families, or one of Photogram, Moiré, Slit-Scan, Liquid Litho, Macro Glyph, Shadow Fold, Dot Lattice and Woodcut Card. They have their own seed, plus complexity and chaos sliders.
 - **Text:** three sets of ready-made copy, or your own. Click any text on the board to edit it. Type shrinks and wraps to fit its cell.
 - **Color:** any ink and paper pair, photo contrast, halftone screen from 0 to 90 LPI, and film grain.
+- **Screen:** print, CRT, LCD or LED, the number of lines or diodes, six effects, and six ready-made looks.
 - **Motion:** 8, 12, 24 or 60 steps per second, hold time, slide speed and how sharply the slides snap.
 - **Photos:** drop your own images onto the board to use them in place of the patterns. They stay in your browser.
 - **Export:** a PNG of the current frame, a WebM of one loop, or a JSON file that brings the board back.
@@ -107,6 +130,7 @@ Clicking an empty part of the board moves on one beat.
 | `generators.js` | The eight pattern families |
 | `spec.js` | Every board setting with its range and default |
 | `examples/board.json` | A complete board to start from |
+| `examples/television.json` | The same kind of board on a CRT |
 | `tools/export_board.py` | Exports stills and loops from the command line |
 | `tools/check_grid.mjs` | Checks the arrow rule and the loop |
 

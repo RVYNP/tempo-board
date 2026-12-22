@@ -1,6 +1,6 @@
 # Guide for coding agents
 
-This repository is a web page that draws an animated two-color print board: a grid of columns filled with arrows, gears, stripes, type and generated patterns, moving through a seamless eight-beat loop. A board is fully described by a JSON file, the **board spec**. The same spec gives the same board every time.
+This repository is a web page that draws an animated motion board: a grid of columns filled with arrows, gears, stripes, type and generated patterns, moving through a seamless eight-beat loop. The board is printed in two colors and can be shown as a CRT, LCD or LED screen. A board is fully described by a JSON file, the **board spec**. The same spec gives the same board every time.
 
 It is plain JavaScript modules with no build step. Run every command below from the repository root.
 
@@ -36,7 +36,7 @@ It is plain JavaScript modules with no build step. Run every command below from 
 | `--time SECONDS` | Position in the loop for `--still`. Default: the spec's `elapsed`. |
 | `--width PIXELS` | Default 1420. The height is always width ÷ 1.42. For `--loop`, both must be even: 1420 and 2840 work. |
 
-Halftone dots and grain are drawn per pixel, so a different width gives a slightly different texture. Use 1420 or more: below that the smallest type breaks up.
+Halftone dots and grain are drawn per pixel, so a different width gives a slightly different texture. Screen lines, pixels and diodes are counted across the board, so every width shows the same number. Use 1420 or more: below that the smallest type breaks up.
 
 The page loads three.js from jsDelivr and fonts from Google Fonts. Without internet access it does not run.
 
@@ -71,7 +71,7 @@ Opening `index.html` directly from disk does not work, because browsers block Ja
 
 Only `state` is read. `version` and `source` are written by the app for your information. Fields you leave out keep their current value, which is the default on a freshly loaded page. A value of the wrong type or outside its range rejects the whole spec with an error that names the field. Unknown fields are ignored with a console warning.
 
-[`examples/board.json`](examples/board.json) is a complete spec with every field. The page's EXPORT JSON button writes the same format, and `spec.js` is the source of this table.
+[`examples/board.json`](examples/board.json) is a complete spec with every field, and [`examples/television.json`](examples/television.json) is one with a screen look. The page's EXPORT JSON button writes the same format, and `spec.js` is the source of this table.
 
 ### Grid
 
@@ -105,6 +105,25 @@ Only `state` is read. `version` and `source` are written by the app for your inf
 | `contrast` | number, 0.7 to 2.5 | `1.4` | Contrast of the patterns |
 | `lpi` | integer, 0 to 90 | `45` | Halftone lines per inch. Lower means bigger dots. 0 and 1 turn the dots off. |
 | `grain` | number, 0 to 0.8 | `0.3` | Paper and film grain |
+
+### Screen
+
+These are drawn over the finished print. With `screen` at `print` and every effect at 0 they are skipped, and the export is the plain print.
+
+| Field | Type and range | Default | Effect |
+|---|---|---|---|
+| `screen` | `print`, `crt`, `lcd` or `led` | `print` | What the board is shown on. `crt` is a curved tube with scanlines and color stripes, `lcd` a flat panel with red, green and blue subpixels, `led` a wall of round diodes. |
+| `screenDensity` | integer, 60 to 240 | `200` | Scanlines, pixels or diodes from top to bottom. The columns follow from it. With `print` it only sets the width of the stuck lines of `broken`. |
+| `glow` | number, 0 to 1 | `0` | Light spreads from the bright parts |
+| `tear` | number, 0 to 1 | `0` | Horizontal bands slide sideways |
+| `datamosh` | number, 0 to 1 | `0` | Blocks show a displaced, smeared part of the picture |
+| `broken` | number, 0 to 1 | `0` | Dead areas with colored edges, and stuck lines |
+| `signal` | number, 0 to 1 | `0` | Snow, shaking lines and a band that rolls down |
+| `rgbSplit` | number, 0 to 1 | `0` | Red and blue shift apart |
+
+The effects work on `print` too, and can be combined. `seed` also decides where they strike.
+
+Lower `screenDensity` means coarser type. At 200, `lcd` and `led` keep the large word readable, but not the small print. At 120 only numerals and shapes survive.
 
 ### Text
 
@@ -198,12 +217,21 @@ Leave `CORE_MODES` alone. It is the list `mix` draws from, and changing it chang
 
 The number keys cover the first nine modes only.
 
+## Change a screen look
+
+The screen passes are in `app.js` under "Screen Looks". `GLITCH_FRAG` holds the picture faults and `SCREEN_FRAG` the glow and the three screens. The one-click looks are `SCREEN_PRESETS`, with a button each in `#screen-presets` in `index.html`.
+
+- Measure in parts of the board (`vUv`), never in pixels. Use `uResolution` only to smooth edges.
+- Average a fine pattern over the pixel, as `wave` and `stripe` do. Otherwise it shows moiré.
+- Take random numbers only from `hash12`, with the seed and `uFrame`. Anything that moves with `uLoopPhase` must make whole turns per loop.
+- Run a new effect only when its field is above 0.
+
 ## Rules that must stay true
 
 1. **Arrows never point at each other.** No `→` may have a `←` in any column to its right, whatever the row, because the columns scroll past each other. `keepArrowsApart` in `grid.js` enforces this, so every layout must go through `buildGridPlan`.
-2. **The loop is seamless.** Every track in `grid.js` ends where it starts after eight beats: the columns scroll exactly one full height and the gears make one full turn. The patterns close too. The step rate rounds the loop to whole frames, so for an exact join choose timing where `loopDuration × fps` is a whole number, as `examples/board.json` does.
+2. **The loop is seamless.** Every track in `grid.js` ends where it starts after eight beats: the columns scroll exactly one full height and the gears make one full turn. The patterns and the screen effects close too. The step rate rounds the loop to whole frames, so for an exact join choose timing where `loopDuration × fps` is a whole number, as `examples/board.json` does.
 3. **Text fits its cell.** Type shrinks and wraps to its cell, and is never stretched. The single-line fields fit up to their character limits, but become very small. Keep a caption under about 300 characters and 10 lines. Only the frame cuts text, as cells scroll past it.
-4. **Two colors only.** Every pixel is ink, paper or a blend of the two.
+4. **Print is two colors only.** With `screen` at `print` and no effects, every pixel is ink, paper or a blend of the two. The screens and effects start from that print and may add other colors: `crt` and `lcd` split it into red, green and blue, `led` darkens the gaps between diodes, and most effects add color of their own.
 
 ## Check the result
 
@@ -217,7 +245,7 @@ Then look at an exported still:
 
 - The colors, words, column count and pattern match the spec.
 - Type is Barlow Condensed (a tall, narrow, heavy sans) unless `displayFont` says otherwise.
-- The board fills the image, with no blank cells. A text cell is blank only if its text is empty.
+- The board fills the image, with no blank cells. A text cell is blank only if its text is empty. `crt` has black corners, and `broken` covers parts of the board.
 
 Exporting the same spec twice on the same machine gives identical files. To confirm that a code change left the look alone, export a few specs before and after and compare the files.
 
