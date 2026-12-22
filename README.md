@@ -4,7 +4,33 @@ An animated black and white print board that runs in the browser, after László
 
 ![A board of arrows, halftones, dot fields, op-art lines, gears and TEMPO type, printed in black on off-white](docs/board.png)
 
-Every board is a grid of tall columns filled with arrows, gears, stripes, numerals, captions and eight families of generated patterns. The columns slide and scroll through an eight-beat loop, stepped at 12 frames per second, and everything is printed in two colors: ink and paper. The same seed and settings always give the same board.
+Every board is a grid of tall columns filled with arrows, gears, stripes, numerals, captions and eight families of generated patterns. Everything is printed in two colors: ink and paper. The same seed and settings always give the same board.
+
+## In motion
+
+The columns slide and scroll through an eight-beat loop, stepped at 12 frames per second. Near the end of the fifth beat a black banner slams across the whole board.
+
+![One full loop of the board, with columns scrolling down in steps and a black banner crossing on beat six](docs/loop.gif)
+
+## Colors and grids
+
+Any two colors work, on grids from 4 × 6 to 8 × 10.
+
+| 6 × 8, Signal Red | 4 × 6, Prussian | 8 × 10, Inverted |
+|---|---|---|
+| ![Red board with TEMPO type, arrows and gears](docs/board-red.png) | ![Dark blue board with four wide columns and the numeral 01](docs/board-prussian.png) | ![Off-white on black board with eight narrow columns](docs/board-inverted.png) |
+
+## Patterns
+
+All eight are drawn by code from a seed, then turned into halftone dots.
+
+| Photogram | Moiré | Slit-Scan | Liquid Litho |
+|---|---|---|---|
+| ![Overlapping discs and rings with soft shadows](docs/patterns/photogram.png) | ![Checkered rays bursting from one point](docs/patterns/moire.png) | ![Repeated arcs cut by vertical bands](docs/patterns/slitscan.png) | ![Flowing contour lines like ink in water](docs/patterns/liquid.png) |
+
+| Macro Glyph | Shadow Fold | Dot Lattice | Woodcut Card |
+|---|---|---|---|
+| ![Huge cropped curves with crosshair marks](docs/patterns/macroglyph.png) | ![Folded planes with striped shadows](docs/patterns/shadowfold.png) | ![Diagonal grid of small solid and hollow dots](docs/patterns/dotlattice.png) | ![Four cards with patterned cloak shapes](docs/patterns/woodcut.png) |
 
 ## Quick start
 
@@ -20,7 +46,34 @@ To open a saved board, add its address: <http://127.0.0.1:8080/?spec=examples/bo
 
 ## Working with a coding agent
 
-[AGENTS.md](AGENTS.md) tells a coding agent how to make a specific board from JSON, export it without opening a window, and add new patterns.
+[AGENTS.md](AGENTS.md) tells a coding agent how to make a specific board from JSON, export it without opening a window, and add new patterns. You can ask for something like:
+
+> Read AGENTS.md, then make me a dark blue 4 × 6 board that says SIGNAL, and export it as a PNG and an MP4 loop.
+
+A board is a short JSON file. Anything you leave out keeps its default. This one makes the blue board above:
+
+```json
+{
+  "state": {
+    "seed": 4711,
+    "gridCols": 4,
+    "gridRows": 6,
+    "plateSeed": 77,
+    "inkHex": "#102C57",
+    "paperHex": "#F4EFE2",
+    "heroWord": "SIGNAL",
+    "heroSub": "MOTION STUDY / SERIES 01",
+    "numeral": "01",
+    "captions": ["CITY · MOTION · CAMERA-EYE", "GLASS · STEEL · CONCRETE · LIGHT"]
+  }
+}
+```
+
+Save it as `signal.json` and export it, after the one-time setup in [AGENTS.md](AGENTS.md#make-a-board-and-export-it):
+
+```bash
+.venv/bin/python tools/export_board.py --spec signal.json --still out/signal.png
+```
 
 ## What you can change
 
