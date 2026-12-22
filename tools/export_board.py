@@ -37,7 +37,7 @@ def serve_repo():
 
 
 def save_png(page, path, time_sec, width):
-    data_url = page.evaluate("([t, w]) => window.dynamik.renderPng(t ?? undefined, w)", [time_sec, width])
+    data_url = page.evaluate("([t, w]) => window.dynamik.renderPng(t, w)", [time_sec, width])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(base64.b64decode(data_url.split(",", 1)[1]))
 
@@ -73,6 +73,7 @@ def main():
     if args.loop and (args.width % 2 or round(args.width / 1.42) % 2):
         p.error("--loop needs an even width and height, for example --width 1420 or --width 2840")
 
+    spec = json.loads(args.spec.read_text("utf-8")) if args.spec else {"state": {}}
     server = serve_repo()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
@@ -85,15 +86,16 @@ def main():
         try:
             page.wait_for_function("() => window.dynamik", timeout=20000)
             page.evaluate("() => window.dynamik.ready")
-            if args.spec:
-                page.evaluate("(spec) => window.dynamik.load(spec)", json.loads(args.spec.read_text("utf-8")))
+            page.evaluate("(spec) => window.dynamik.load(spec)", spec)
         except PlaywrightError as e:
             sys.exit("\n".join([e.message, *errors]))
         if not page.evaluate("async () => (await document.fonts.load('900 100px \"Barlow Condensed\"')).length > 0"):
             sys.exit("Web fonts did not load, the type would be wrong. Check the internet connection.")
 
         if args.still:
-            save_png(page, args.still, args.time, args.width)
+            # The page is already playing, so its own position depends on how long loading took
+            time_sec = spec["state"].get("elapsed", 0) if args.time is None else args.time
+            save_png(page, args.still, time_sec, args.width)
             print(f"still {args.still}")
         if args.frames:
             info = save_frames(page, args.frames, args.width)

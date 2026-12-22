@@ -2,15 +2,9 @@
 
 An animated black and white print board that runs in the browser, after László Moholy-Nagy's *Dynamik der Gross-Stadt*.
 
-![A board of arrows, halftones, dot fields, op-art lines, gears and TEMPO type, printed in black on off-white](docs/board.png)
+![One full loop of a black and off-white board: columns of arrows, halftones, dot fields, op-art lines, gears and TEMPO type scroll down in steps](docs/loop.gif)
 
-Every board is a grid of tall columns filled with arrows, gears, stripes, numerals, captions and eight families of generated patterns. Everything is printed in two colors: ink and paper. The same seed and settings always give the same board.
-
-## In motion
-
-The columns slide and scroll through an eight-beat loop, stepped at 12 frames per second. Near the end of the fifth beat a black banner slams across the whole board.
-
-![One full loop of the board, with columns scrolling down in steps and a black banner crossing on beat six](docs/loop.gif)
+Every board is a grid of tall columns filled with arrows, gears, stripes, numerals, captions and eight families of generated patterns. The columns slide and scroll through an eight-beat loop, stepped at 12 frames per second. Everything is printed in two colors: ink and paper. The same seed and settings always give the same board.
 
 ## Colors and grids
 
@@ -118,7 +112,7 @@ Clicking an empty part of the board moves on one beat.
 
 ## Credits
 
-- The layout, the pacing and the default German copy are inspired by László Moholy-Nagy's *Dynamik der Gross-Stadt*, the typophoto film sketch in his book *Malerei, Fotografie, Film* (Bauhausbücher 8, second edition 1927). It is a new work, not a reproduction.
+- The layout, the pacing and the default German copy are inspired by László Moholy-Nagy's *Dynamik der Gross-Stadt*, the typophoto film sketch in his book *Malerei, Photographie, Film* (Bauhausbücher 8, 1925), pages 120–121. It is a new work, not a reproduction.
 - The Moiré patterns look to Franco Grignani, the Dot Lattice to Xylor Jane's *Dancing Dogs* (2022), and the Woodcut Card to the later Portuguese playing-card pattern. All of them are drawn by code, with no source images.
 - Third-party code and fonts are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 

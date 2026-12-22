@@ -19,7 +19,7 @@ const BEAT_LABELS = [
   'CASCADE DOWN · LEFT STACK',
   'SHUTTER WIPE · REVEAL',
   'CASCADE DOWN · RIGHT STACK',
-  'BLACK-OUT CUE · SLAM',
+  'CASCADE DOWN · ALL COLUMNS',
   'SHUTTER SNAP · RECONFIGURE',
   'COUNTER-CASCADE · RETURN',
 ];
@@ -37,7 +37,6 @@ const TEXT_FIELD_BINDINGS = [
   ['inpNumeral', 'numeral'],
   ['inpNumeralTag', 'numeralTag'],
   ['inpCue', 'blackoutCue'],
-  ['inpBlackoutMeta', 'blackoutMeta'],
   ['inpHeaderStamp', 'headerStamp'],
   ['inpCaptionFooter', 'captionFooter'],
 ];
@@ -52,7 +51,6 @@ const COPY_PRESETS = {
     numeral: '01',
     numeralTag: 'FRAME / INDEX',
     blackoutCue: '3 SECONDS HARD BLACK',
-    blackoutMeta: 'CUT // HARD BLACK | 03.00 SEC',
     headerStamp: 'STUDIO · 2026 | NO. 01',
     captionFooter: 'TWO-COLOR · 45 LPI · STEPPED 12 FPS',
     captions: [
@@ -68,14 +66,13 @@ const COPY_PRESETS = {
     numeral: '04',
     numeralTag: 'NO.',
     blackoutCue: 'HOLD',
-    blackoutMeta: 'HOLD | 12 FPS',
     headerStamp: '04 | A',
     captionFooter: '45 LPI',
     captions: ['01 · GRID', '02 · HOLD', '03 · CUT', '04 · LOOP'],
   },
 };
 
-// black = hero/cue weight, bold = subhead/caption weight (only weights the page loads)
+// black = hero weight, bold = subhead/cue/caption weight (only weights the page loads)
 const DISPLAY_FONTS = {
   barlow: { stack: '"Barlow Condensed", "Arial Narrow", Impact, sans-serif', black: 900, bold: 800 },
   grotesk: { stack: '"Space Grotesk", "Helvetica Neue", Arial, sans-serif', black: 700, bold: 700 },
@@ -172,22 +169,18 @@ const dom = {
   fpsGroup: document.getElementById('fps-group'),
   valSeed: document.getElementById('val-seed'),
   btnShuffle: document.getElementById('btn-shuffle'),
-  btnBlackoutNow: document.getElementById('btn-blackout-now'),
   inpHero: document.getElementById('inp-hero'),
   inpNumeral: document.getElementById('inp-numeral'),
   inpCue: document.getElementById('inp-cue'),
   inpCaptions: document.getElementById('inp-captions'),
   inpHeroSub: document.getElementById('inp-hero-sub'),
   inpNumeralTag: document.getElementById('inp-numeral-tag'),
-  inpBlackoutMeta: document.getElementById('inp-blackout-meta'),
   inpHeaderStamp: document.getElementById('inp-header-stamp'),
   inpCaptionFooter: document.getElementById('inp-caption-footer'),
   selDisplayFont: document.getElementById('sel-display-font'),
   copyPresets: document.getElementById('copy-presets'),
   btnTextBlocks: document.getElementById('btn-text-blocks'),
   valTextBlocks: document.getElementById('val-text-blocks'),
-  btnBlackoutSlam: document.getElementById('btn-blackout-slam'),
-  valBlackoutSlam: document.getElementById('val-blackout-slam'),
   inpFiles: document.getElementById('inp-files'),
   photoCount: document.getElementById('photo-count'),
   drawerPhotoCount: document.getElementById('drawer-photo-count'),
@@ -705,7 +698,6 @@ const typoTextures = {
   heroHoriz: null,
   numeral: null,
   blackoutCell: null,
-  blackoutBanner: null,
   captions: [],
 };
 
@@ -793,7 +785,7 @@ function wrapWordsToWidth(ctx, words, maxW) {
   return lines;
 }
 
-function wrapLinesDeterministic(ctx, text, maxW, maxH, startPx, minPx = 18, lineHeight = 1.0, black = true) {
+function wrapLinesDeterministic(ctx, text, maxW, maxH, startPx, minPx, lineHeight) {
   const segments = cleanCopy(text)
     .split(/[\n·—/]+/)
     .map((s) => s.trim())
@@ -802,7 +794,7 @@ function wrapLinesDeterministic(ctx, text, maxW, maxH, startPx, minPx = 18, line
 
   let best = null;
   for (let px = Math.floor(startPx); px >= minPx; px -= 2) {
-    ctx.font = displayFont(px, black);
+    ctx.font = displayFont(px, false);
     const wrapped = [];
     let widestWord = 0;
     for (const seg of segments) {
@@ -860,7 +852,7 @@ function buildHeroWordVerticalTex() {
     // Keep clear of the directional triangle on the right and bottom heavy bar
     const subTop = Math.round(c.height * 0.67);
     const subMaxH = c.height - 92 - subTop;
-    const fitted = wrapLinesDeterministic(ctx, state.heroSub, c.width - 42 - 152, subMaxH, 74, 24, 1.06, false);
+    const fitted = wrapLinesDeterministic(ctx, state.heroSub, c.width - 42 - 152, subMaxH, 74, 24, 1.06);
     ctx.font = displayFont(fitted.px, false);
     fitted.lines.forEach((ln, idx) => ctx.fillText(ln, 42, subTop + idx * fitted.px * 1.06, c.width - 42 - 152));
   }
@@ -954,7 +946,7 @@ function buildBlackoutCellTex() {
   ctx.fillRect(44, c.height - 56, c.width - 88, 12);
 
   if (cue) {
-    const fitted = wrapLinesDeterministic(ctx, cue, c.width - 108, c.height - 158, 136, 28, 1.02, false);
+    const fitted = wrapLinesDeterministic(ctx, cue, c.width - 108, c.height - 158, 136, 28, 1.02);
     ctx.font = displayFont(fitted.px, false);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -963,42 +955,6 @@ function buildBlackoutCellTex() {
     fitted.lines.forEach((line, idx) => ctx.fillText(line, c.width / 2, startY + idx * lh, c.width - 104));
   }
 
-  return makeCanvasTex(c);
-}
-
-function buildBlackoutBannerTex() {
-  const cue = cleanCopy(state.blackoutCue);
-  const [metaL, metaR] = splitCopy(state.blackoutMeta, '|');
-  const c = document.createElement('canvas');
-  c.width = 1800;
-  c.height = 380;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, c.width, c.height);
-
-  ctx.fillStyle = '#ffffff';
-  // Cinema frame index ticks along top & bottom inside the solid-ink bar
-  ctx.fillRect(36, 26, c.width - 72, 10);
-  ctx.fillRect(36, c.height - 36, c.width - 72, 10);
-
-  ctx.font = monoStamp(24);
-  ctx.textBaseline = 'top';
-  const metaMaxW = (c.width - 84) / 2 - 20;
-  ctx.textAlign = 'left';
-  if (metaL) ctx.fillText(`■ ${metaL}`, 42, 48, metaMaxW);
-  ctx.textAlign = 'right';
-  if (metaR) ctx.fillText(metaR, c.width - 42, 48, metaMaxW);
-
-  // Deterministic single-or-two-line reversed cue bounded strictly by bar height
-  if (cue) {
-    const fitted = wrapLinesDeterministic(ctx, cue, c.width - 110, c.height - 134, 152, 34, 0.98, true);
-    ctx.font = displayFont(fitted.px, true);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const lh = fitted.px * 0.98;
-    const startY = c.height * 0.58 - ((fitted.lines.length - 1) * lh) * 0.5;
-    fitted.lines.forEach((line, idx) => ctx.fillText(line, c.width / 2, startY + idx * lh, c.width - 108));
-  }
   return makeCanvasTex(c);
 }
 
@@ -1029,7 +985,7 @@ function buildCaptionTex(text, index) {
   if (clean) {
     const maxW = c.width - 84;
     const maxH = c.height - 116 - 118;
-    const fitted = wrapLinesDeterministic(ctx, clean, maxW, maxH, 114, 24, 1.04, false);
+    const fitted = wrapLinesDeterministic(ctx, clean, maxW, maxH, 114, 24, 1.04);
     ctx.font = displayFont(fitted.px, false);
     const totalH = fitted.lines.length * fitted.px * 1.04;
     let y = 118 + Math.max(0, (maxH - totalH) * 0.25);
@@ -1066,14 +1022,12 @@ function rebuildTypoTextures() {
   disposeTexEntry(typoTextures.heroHoriz);
   disposeTexEntry(typoTextures.numeral);
   disposeTexEntry(typoTextures.blackoutCell);
-  disposeTexEntry(typoTextures.blackoutBanner);
   typoTextures.captions.forEach(disposeTexEntry);
 
   typoTextures.heroVert = buildHeroWordVerticalTex();
   typoTextures.heroHoriz = buildHeroWordHorizTex();
   typoTextures.numeral = buildNumeralTex();
   typoTextures.blackoutCell = buildBlackoutCellTex();
-  typoTextures.blackoutBanner = buildBlackoutBannerTex();
 
   // No captions -> caption compartments keep their frame but print nothing
   const capList = state.captions.length > 0 ? state.captions : [''];
@@ -1089,7 +1043,6 @@ const TEXT_KIND_FIELD = {
   heroHoriz: 'inpHero',
   numeral: 'inpNumeral',
   blackout: 'inpCue',
-  banner: 'inpCue',
   caption: 'inpCaptions',
 };
 const MAX_TEXT_HITS = 48;
@@ -1107,7 +1060,7 @@ function pushTextHit(x0, y0, x1, y1, kind, capIdx = 0) {
   h.capIdx = capIdx;
 }
 
-// Topmost text block under the pointer (banner is pushed last, so it wins), or null
+// Topmost text block under the pointer (the one pushed last), or null
 function hitTestText(clientX, clientY) {
   const r = dom.canvas.getBoundingClientRect();
   if (r.width <= 0 || r.height <= 0) return null;
@@ -1414,15 +1367,6 @@ function evaluateChoreography(rawTime, plan) {
     return f * col.totalH;
   });
 
-  let blackoutPos = -1.5;
-  if (beatIdx === 4 && !isHold) {
-    blackoutPos = lerp(-1.05, 0.0, ease);
-  } else if (beatIdx === 5 && isHold) {
-    blackoutPos = 0.0;
-  } else if (beatIdx === 5 && !isHold) {
-    blackoutPos = lerp(0.0, 1.05, ease);
-  }
-
   return {
     steppedFrameIdx,
     steppedT,
@@ -1434,7 +1378,6 @@ function evaluateChoreography(rawTime, plan) {
     shutter: [shutter0, shutter1],
     cogAngle,
     colScroll,
-    blackoutPos,
   };
 }
 
@@ -1672,41 +1615,6 @@ function renderFrame(timeSec) {
     placeBeam(d - innerRW * 0.5, pageT, innerRW, pageH, 0.54);
   }
 
-  // 3. Full-Spread Hard Black-Out Cinema Cue Shutter (Beat 4->5 slam, Beat 5 hold, Beat 5->6 exit)
-  if (state.blackoutSlam && ch.blackoutPos > -1.04 && ch.blackoutPos < 1.04) {
-    const spanW = pageR - pageL;
-    const bandY = pageT + gridPlan.blackoutY * (pageH - gridPlan.blackoutH * pageH);
-    const bandH = gridPlan.blackoutH * pageH;
-    const bandX = pageL + ch.blackoutPos * spanW;
-
-    const bm = allocCell();
-    if (bm) {
-      const u = bm.material.uniforms;
-      u.uClipRect.value.set(pageL, pageT, pageR, pageB);
-      u.uCellRect.value.set(bandX, bandY, spanW, bandH);
-      u.uCellOrigin.value.set(bandX, bandY);
-      u.uMode.value = 1;
-      u.uParam0.value = 1;
-      u.uInvert.value = 0;
-      u.uMap.value = typoTextures.blackoutBanner.tex;
-      u.uTexAspect.value = typoTextures.blackoutBanner.aspect;
-      setMeshRect(bm, bandX, bandY, spanW, bandH, 0.72);
-      pushTextHit(Math.max(pageL, bandX), bandY, Math.min(pageR, bandX + spanW), bandY + bandH, 'banner');
-    }
-
-    // Thick black top/bottom structural rails + leading edge slam bar on blackout shutter
-    const rTop = allocRule();
-    if (rTop) {
-      rTop.material.uniforms.uClipRect.value.set(pageL, pageT, pageR, pageB);
-      setMeshRect(rTop, bandX, bandY - innerRH * 1.15, spanW, innerRH * 1.15, 0.76);
-    }
-    const rBot = allocRule();
-    if (rBot) {
-      rBot.material.uniforms.uClipRect.value.set(pageL, pageT, pageR, pageB);
-      setMeshRect(rBot, bandX, bandY + bandH, spanW, innerRH * 1.15, 0.76);
-    }
-  }
-
   // Pass 1 -> Render crisp grayscale ink-coverage spread into offscreen target
   renderer.setRenderTarget(renderTarget);
   renderer.clear();
@@ -1899,21 +1807,18 @@ function syncTypoUI() {
   dom.inpCaptions.value = state.captions.join('\n');
   dom.selDisplayFont.value = state.displayFont;
   setToggleUI(dom.btnTextBlocks, dom.valTextBlocks, !state.hideTextBlocks);
-  setToggleUI(dom.btnBlackoutSlam, dom.valBlackoutSlam, state.blackoutSlam);
   syncCopyPresetPills();
 }
 
 function applyCopyPreset(id) {
   if (id === 'notext') {
-    // Copy is kept; only the text compartments and the black-out banner switch off
+    // Copy is kept; only the text compartments switch off
     state.hideTextBlocks = true;
-    state.blackoutSlam = false;
   } else {
     const preset = COPY_PRESETS[id];
     if (!preset) return;
     Object.assign(state, preset, { captions: [...preset.captions] });
     state.hideTextBlocks = false;
-    state.blackoutSlam = true;
     rebuildTypoTextures();
   }
   state.copyPreset = id;
@@ -1921,22 +1826,17 @@ function applyCopyPreset(id) {
 }
 
 function matchingCopyPreset() {
-  if (state.hideTextBlocks && !state.blackoutSlam) return 'notext';
+  if (state.hideTextBlocks) return 'notext';
   const same = (preset) => COPY_KEYS.every((key) => String(preset[key]) === String(state[key]));
   return Object.keys(COPY_PRESETS).find((id) => same(COPY_PRESETS[id])) ?? null;
 }
 
-// Copy pills describe copy, 'No Text' describes the toggles: each edit clears only its own kind
+// Copy pills describe copy, 'No Text' describes the TEXT BLOCKS toggle: editing copy leaves it lit
 function onCopyEdited() {
   if (state.copyPreset !== null && state.copyPreset !== 'notext') {
     state.copyPreset = null;
     syncCopyPresetPills();
   }
-}
-
-function onTextTogglesEdited() {
-  if (state.copyPreset === 'notext') state.copyPreset = null;
-  syncTypoUI();
 }
 
 // Selects the textarea line feeding caption slot `capIdx` (blank lines are skipped, as in state.captions)
@@ -2182,11 +2082,6 @@ function bindUI() {
   });
 
   dom.btnShuffle.addEventListener('click', shuffleGrid);
-  dom.btnBlackoutNow.addEventListener('click', () => {
-    // Jump right to Beat 4->5 blackout slam transition!
-    state.elapsed = 4 * getBeatDuration() + state.holdDuration + 0.01;
-    setPlaying(true);
-  });
 
   // Live editable copy (empty stays empty)
   for (const [domKey, stateKey] of TEXT_FIELD_BINDINGS) {
@@ -2210,11 +2105,8 @@ function bindUI() {
   });
   dom.btnTextBlocks.addEventListener('click', () => {
     state.hideTextBlocks = !state.hideTextBlocks;
-    onTextTogglesEdited();
-  });
-  dom.btnBlackoutSlam.addEventListener('click', () => {
-    state.blackoutSlam = !state.blackoutSlam;
-    onTextTogglesEdited();
+    state.copyPreset = matchingCopyPreset();
+    syncTypoUI();
   });
   dom.selDisplayFont.addEventListener('change', (e) => {
     state.displayFont = e.target.value;

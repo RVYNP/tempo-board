@@ -46,7 +46,6 @@ export const SPEC_FIELDS = {
   numeral: text('8', 8),
   numeralTag: text('TAKT / NR.', 32),
   blackoutCue: text('5 SEKUNDEN LANG SCHWARZE LEINWAND', 72),
-  blackoutMeta: text('KINO-TAKT // HARD BLACK-OUT | 05.00 SEC · SCHNITT', 64),
   headerStamp: text('BAUHAUS · 1927 | BL. 02', 48),
   captionFooter: text('TYPOPHOTO · 1927 · OPTIK / BEWEGUNG', 56),
   captions: {
@@ -60,7 +59,6 @@ export const SPEC_FIELDS = {
   },
   displayFont: choice('barlow', ['barlow', 'grotesk', 'plexmono', 'georgia']),
   hideTextBlocks: bool(false), // text cells show plates instead, the copy is kept
-  blackoutSlam: bool(true), // full-width black-out banner on beats 5 and 6
 
   // Motion
   fps: choice(12, [8, 12, 24, 60]),

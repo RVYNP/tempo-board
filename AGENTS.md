@@ -60,7 +60,7 @@ Opening `index.html` directly from disk does not work, because browsers block Ja
 | `await dynamik.ready` | Waits for the fonts and any `?spec=` board. Do this first. It fails if the spec is bad. |
 | `await dynamik.load(spec)` | Loads a spec object. |
 | `dynamik.spec()` | The current board as a spec object. |
-| `dynamik.renderPng(seconds, width)` | A PNG data URL. Defaults: the current position, 1420. |
+| `dynamik.renderPng(seconds, width)` | A PNG data URL. Defaults: the current position, 1420. Pass `seconds` for a repeatable picture, because the position moves on while the page plays. |
 | `dynamik.loopInfo()` | `{ fps, beatDuration, loopDuration, totalFrames }` |
 
 ## Board spec
@@ -116,14 +116,12 @@ All text is printed in capitals. An empty string leaves that spot blank.
 | `heroSub` | text, up to 48 | `"DYNAMIK DER / GROSS-STADT"` | Under the large word. `/` starts a new line. |
 | `numeral` | text, up to 8 | `"8"` | The large number |
 | `numeralTag` | text, up to 32 | `"TAKT / NR."` | Small label by the number |
-| `blackoutCue` | text, up to 72 | `"5 SEKUNDEN LANG SCHWARZE LEINWAND"` | The black cell and the black-out banner |
-| `blackoutMeta` | text, up to 64 | `"KINO-TAKT // HARD BLACK-OUT \| 05.00 SEC · SCHNITT"` | Small print on the banner. `\|` separates left from right. |
+| `blackoutCue` | text, up to 72 | `"5 SEKUNDEN LANG SCHWARZE LEINWAND"` | The text in the black cell |
 | `headerStamp` | text, up to 48 | `"BAUHAUS · 1927 \| BL. 02"` | Small print above the large word. `\|` separates left from right. |
 | `captionFooter` | text, up to 56 | `"TYPOPHOTO · 1927 · OPTIK / BEWEGUNG"` | Small print under each caption |
 | `captions` | list of strings | four German captions, see `spec.js` | Caption cells. `·`, `—` and `/` start a new line. |
 | `displayFont` | `barlow`, `grotesk`, `plexmono` or `georgia` | `barlow` | Typeface. Georgia is not loaded by the page and must be installed on the machine. |
 | `hideTextBlocks` | boolean | `false` | `true` shows patterns in the text cells |
-| `blackoutSlam` | boolean | `true` | The full-width black banner that slides in near the end of beat 5 and leaves at the end of beat 6 |
 
 In the table, `\|` is an escaped `|`. Write a plain `|` in JSON.
 
@@ -143,7 +141,7 @@ To show a certain beat, set `elapsed` from these:
 - One beat lasts `holdDuration + 0.54 / cascadeSpeed` seconds. A loop is eight beats.
 - Beat `n` (1 to 8) starts at `(n - 1) × beat length` and stands still for `holdDuration` seconds. Aim for the middle of that.
 
-In `examples/board.json` a beat is 1.5 seconds, so `7.9` lands on beat 6, with the black-out banner across the board.
+In `examples/board.json` a beat is 1.5 seconds, so `7.9` lands on the hold of beat 6.
 
 Uploaded photos are not part of a spec. A board that uses them is saved with the last pattern family instead.
 
@@ -204,7 +202,7 @@ The number keys cover the first nine modes only.
 
 1. **Arrows never point at each other.** No `→` may have a `←` in any column to its right, whatever the row, because the columns scroll past each other. `keepArrowsApart` in `grid.js` enforces this, so every layout must go through `buildGridPlan`.
 2. **The loop is seamless.** Every track in `grid.js` ends where it starts after eight beats: the columns scroll exactly one full height and the gears make one full turn. The patterns close too. The step rate rounds the loop to whole frames, so for an exact join choose timing where `loopDuration × fps` is a whole number, as `examples/board.json` does.
-3. **Text fits its cell.** Type shrinks and wraps to its cell, and is never stretched. The single-line fields fit up to their character limits, but become very small. Keep a caption under about 300 characters and 10 lines. Only the frame cuts text, as cells scroll past it and as the black-out banner slides in and out. While the banner stands still it lies on top of every rule and its text is whole. Set `blackoutSlam` to `false` if the banner must not appear.
+3. **Text fits its cell.** Type shrinks and wraps to its cell, and is never stretched. The single-line fields fit up to their character limits, but become very small. Keep a caption under about 300 characters and 10 lines. Only the frame cuts text, as cells scroll past it.
 4. **Two colors only.** Every pixel is ink, paper or a blend of the two.
 
 ## Check the result

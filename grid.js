@@ -202,8 +202,8 @@ export function buildGridPlan(seed, numCols, numRows, bw = 1, dw = 1) {
     return { cells: enriched, totalH: y };
   });
 
-  const blackoutY = seed === 1927 ? 0.37 : 0.22 + rng() * 0.42;
-  const blackoutH = 0.25;
+  // Unused draw: without it the divider positions below would change on every 4-column board
+  rng();
 
   // Classic 4-col scroll profile interpolated smoothly across any even column count
   const baseScroll = [
@@ -287,8 +287,6 @@ export function buildGridPlan(seed, numCols, numRows, bw = 1, dw = 1) {
     divRTracks,
     shutterTrack,
     cogTrack,
-    blackoutY,
-    blackoutH,
   };
 }
 

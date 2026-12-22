@@ -25,7 +25,6 @@
     "numeral": "24",
     "numeralTag": "HOURS",
     "blackoutCue": "TWO SECONDS OF BLACK",
-    "blackoutMeta": "CUT // BLACK-OUT | 02.00 SEC",
     "headerStamp": "BOARD 4711 | NO. 01",
     "captionFooter": "TWO COLORS · EIGHT BEATS",
     "captions": [
@@ -36,7 +35,6 @@
     ],
     "displayFont": "barlow",
     "hideTextBlocks": false,
-    "blackoutSlam": true,
     "fps": 12,
     "whip": 0.85,
     "holdDuration": 0.96,

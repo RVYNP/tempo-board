@@ -763,10 +763,6 @@ input[type="range"]::-webkit-slider-thumb {
   justify-content: center;
 }
 
-.btn-grid-2 > .toggle-row .toggle-title {
-  font-size: 9px;
-}
-
 /* Secondary stamps & meta */
 .sub-details > summary {
   padding: 5px 0;
