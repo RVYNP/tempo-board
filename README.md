@@ -110,11 +110,18 @@ Clicking an empty part of the board moves on one beat.
 | `tools/export_board.py` | Exports stills and loops from the command line |
 | `tools/check_grid.mjs` | Checks the arrow rule and the loop |
 
-## Credits
+## Inspiration
 
-- The layout, the pacing and the default German copy are inspired by László Moholy-Nagy's *Dynamik der Gross-Stadt*, the typophoto film sketch in his book *Malerei, Photographie, Film* (Bauhausbücher 8, 1925), pages 120–121. It is a new work, not a reproduction.
-- The Moiré patterns look to Franco Grignani, the Dot Lattice to Xylor Jane's *Dancing Dogs* (2022), and the Woodcut Card to the later Portuguese playing-card pattern. All of them are drawn by code, with no source images.
-- Third-party code and fonts are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+| Reference | What it became |
+|---|---|
+| László Moholy-Nagy, *Dynamik der Gross-Stadt*, [pages 120–121](https://haab-digital.klassik-stiftung.de/viewer/image/1773110993/134/) of *Malerei, Photographie, Film* (Bauhausbücher 8, 1925) | The board itself: the heavy black grid, TEMPO, the 8, the gear, the arrow and the "5 Sekunden lang schwarze Leinwand" line |
+| Xylor Jane, [*Dancing Dogs*](https://canadanewyork.com/exhibitions/second-saturn-return), 2022, oil on denim over panel | Dot Lattice |
+| Playing cards in the [Later Portuguese pattern](https://i-p-c-s.org/pattern/ps-32.html), International Playing-Card Society, Pattern Sheet 32 | Woodcut Card |
+| Franco Grignani, *Diacronica 1*, 1965, printed in [*graphic design* no. 28](https://archive.org/details/graphic-design-1967) (Japan, 1967) | Moiré |
+
+This is a new work, not a reproduction. Everything on the board is drawn by code, and none of the originals are included here.
+
+Third-party code and fonts are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## License
 
