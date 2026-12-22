@@ -1,4 +1,4 @@
-# Dynamik Typophoto
+# Tempo Board
 
 An animated black and white print board that runs in the browser, after László Moholy-Nagy's *Dynamik der Gross-Stadt*.
 
