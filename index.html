@@ -351,6 +351,73 @@
           </div>
         </section>
 
+        <!-- Screen Looks & Effects -->
+        <section class="sb-section" id="screen-section">
+          <div class="sb-label-row">
+            <span class="sb-label">SCREEN</span>
+          </div>
+
+          <div class="seg-group" id="screen-group" role="group" aria-label="Screen Type">
+            <button class="seg-btn is-active" data-screen="print" title="Ink on paper, no screen">PRINT</button>
+            <button class="seg-btn" data-screen="crt" title="Curved tube with scanlines and phosphor stripes">CRT</button>
+            <button class="seg-btn" data-screen="lcd" title="Flat panel with red, green and blue subpixels">LCD</button>
+            <button class="seg-btn" data-screen="led" title="Wall of round diodes">LED</button>
+          </div>
+
+          <div class="copy-preset-grid mt-6" id="screen-presets" role="group" aria-label="Screen Presets">
+            <button class="mode-pill copy-preset is-active" data-look="print" title="No screen, no effects">Clean Print</button>
+            <button class="mode-pill copy-preset" data-look="television" title="CRT with glow and a little noise">Television</button>
+            <button class="mode-pill copy-preset" data-look="billboard" title="Coarse LED wall with glow">Billboard</button>
+            <button class="mode-pill copy-preset" data-look="cracked" title="LCD with dead areas and stuck columns">Cracked LCD</button>
+            <button class="mode-pill copy-preset" data-look="lostsignal" title="CRT with tearing and heavy noise">Lost Signal</button>
+            <button class="mode-pill copy-preset" data-look="mosh" title="LCD with displaced video blocks">Datamosh</button>
+          </div>
+
+          <div class="slider-group mt-10">
+            <div class="slider-row">
+              <label for="rng-screen-density">Screen Density</label>
+              <output id="val-screen-density">200 ROWS</output>
+            </div>
+            <input type="range" id="rng-screen-density" min="60" max="240" step="1" value="200" />
+
+            <div class="slider-row">
+              <label for="rng-glow">Glow</label>
+              <output id="val-glow">0.00</output>
+            </div>
+            <input type="range" id="rng-glow" min="0" max="1" step="0.05" value="0" />
+
+            <div class="slider-row">
+              <label for="rng-tear">Tear</label>
+              <output id="val-tear">0.00</output>
+            </div>
+            <input type="range" id="rng-tear" min="0" max="1" step="0.05" value="0" />
+
+            <div class="slider-row">
+              <label for="rng-datamosh">Datamosh</label>
+              <output id="val-datamosh">0.00</output>
+            </div>
+            <input type="range" id="rng-datamosh" min="0" max="1" step="0.05" value="0" />
+
+            <div class="slider-row">
+              <label for="rng-broken">Broken Panel</label>
+              <output id="val-broken">0.00</output>
+            </div>
+            <input type="range" id="rng-broken" min="0" max="1" step="0.05" value="0" />
+
+            <div class="slider-row">
+              <label for="rng-signal">Signal Noise</label>
+              <output id="val-signal">0.00</output>
+            </div>
+            <input type="range" id="rng-signal" min="0" max="1" step="0.05" value="0" />
+
+            <div class="slider-row">
+              <label for="rng-rgb-split">RGB Split</label>
+              <output id="val-rgb-split">0.00</output>
+            </div>
+            <input type="range" id="rng-rgb-split" min="0" max="1" step="0.05" value="0" />
+          </div>
+        </section>
+
         <!-- Stepped Motion & Grid Choreography -->
         <section class="sb-section">
           <div class="sb-label-row">

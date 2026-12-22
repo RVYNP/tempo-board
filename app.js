@@ -72,6 +72,16 @@ const COPY_PRESETS = {
   },
 };
 
+// One-click screen looks. Effects a preset leaves out are switched off.
+const SCREEN_PRESETS = {
+  print: { screen: 'print' },
+  television: { screen: 'crt', screenDensity: 200, glow: 0.35, signal: 0.15, rgbSplit: 0.15 },
+  billboard: { screen: 'led', screenDensity: 120, glow: 0.45 },
+  cracked: { screen: 'lcd', screenDensity: 200, broken: 0.7 },
+  lostsignal: { screen: 'crt', screenDensity: 200, glow: 0.3, tear: 0.7, signal: 0.6, rgbSplit: 0.3 },
+  mosh: { screen: 'lcd', screenDensity: 200, datamosh: 0.75, rgbSplit: 0.3 },
+};
+
 // black = hero weight, bold = subhead/cue/caption weight (only weights the page loads)
 const DISPLAY_FONTS = {
   barlow: { stack: '"Barlow Condensed", "Arial Narrow", Impact, sans-serif', black: 900, bold: 800 },
@@ -166,6 +176,8 @@ const dom = {
   inpPaper: document.getElementById('inp-paper'),
   valInk: document.getElementById('val-ink'),
   valPaper: document.getElementById('val-paper'),
+  screenGroup: document.getElementById('screen-group'),
+  screenPresets: document.getElementById('screen-presets'),
   fpsGroup: document.getElementById('fps-group'),
   valSeed: document.getElementById('val-seed'),
   btnShuffle: document.getElementById('btn-shuffle'),
@@ -522,6 +534,15 @@ const POST_VERT = /* glsl */ `
   }
 `;
 
+// By David Hoskins, MIT license, see THIRD_PARTY.md
+const HASH_GLSL = /* glsl */ `
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+`;
+
 const POST_FRAG = /* glsl */ `
   precision highp float;
 
@@ -535,13 +556,7 @@ const POST_FRAG = /* glsl */ `
   uniform vec2 uResolution;
 
   // High-frequency stochastic film & newsprint fiber hash
-  // By David Hoskins, MIT license, see THIRD_PARTY.md
-  float hash12(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-  }
-
+  ${HASH_GLSL}
   float paperFiber(vec2 px) {
     float g1 = hash12(floor(px));
     float g2 = hash12(floor(px * 0.5) + 17.3);
@@ -597,6 +612,350 @@ const postMat = new THREE.ShaderMaterial({
 });
 const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat);
 postScene.add(postQuad);
+
+function drawPass(material, target) {
+  postQuad.material = material;
+  renderer.setRenderTarget(target);
+  renderer.render(postScene, postCam);
+}
+
+// ---------------------------------------------------------------------------
+// Screen Looks: passes over the printed board, skipped while the look is plain print
+//   printed board -> glitch (picture faults) -> blur (light spill) -> screen (CRT, LCD, LED)
+// Patterns are counted across the board, never in pixels, so every export width shows
+// the same number. All randomness is hash12 of the seed and the frame within the loop.
+// ---------------------------------------------------------------------------
+const EFFECT_KEYS = ['glow', 'tear', 'datamosh', 'broken', 'signal', 'rgbSplit'];
+const GLITCH_KEYS = EFFECT_KEYS.filter((key) => key !== 'glow');
+const BLUR_ROWS = 200; // fixed, so light spreads equally far at every export width
+
+const makeScreenTarget = (w, h, options) => new THREE.WebGLRenderTarget(w, h, {
+  minFilter: THREE.LinearFilter,
+  magFilter: THREE.LinearFilter,
+  depthBuffer: false,
+  ...options,
+});
+const printTarget = makeScreenTarget(1420, 1000);
+// Mipmaps give the average color under a diode or a beam
+const pictureTarget = makeScreenTarget(1420, 1000, {
+  minFilter: THREE.LinearMipmapLinearFilter,
+  generateMipmaps: true,
+});
+const blurTargets = [0, 1].map(() => makeScreenTarget(Math.round(BLUR_ROWS * SPREAD_ASPECT), BLUR_ROWS));
+
+const SCREEN_GLSL = /* glsl */ `
+  precision highp float;
+  varying vec2 vUv;
+  uniform sampler2D uPicture;
+  const float ASPECT = ${SPREAD_ASPECT.toFixed(4)};
+  vec3 toLight(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
+  vec3 toSrgb(vec3 c) { return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
+`;
+
+const GLITCH_FRAG = /* glsl */ `
+  ${SCREEN_GLSL}
+  uniform float uFrame;      // frame within the loop, at most 12 a second
+  uniform float uLoopPhase;
+  uniform vec2 uSeed;
+  uniform float uRows;
+  uniform float uTear;
+  uniform float uDatamosh;
+  uniform float uBroken;
+  uniform float uSignal;
+  uniform float uRgbSplit;
+  ${HASH_GLSL}
+
+  float rnd(float a, float b) { return hash12(vec2(a, b) + uSeed); }
+
+  float smoothNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 t = smoothstep(0.0, 1.0, fract(p));
+    return mix(
+      mix(rnd(i.x, i.y), rnd(i.x + 1.0, i.y), t.x),
+      mix(rnd(i.x, i.y + 1.0), rnd(i.x + 1.0, i.y + 1.0), t.x),
+      t.y
+    );
+  }
+
+  void main() {
+    vec2 uv = vUv;
+    float hold = floor(uFrame / 2.0);
+    float slowHold = floor(uFrame / 4.0);
+    float split = uRgbSplit * 0.012;
+
+    // Datamosh: groups of blocks show a displaced, dragged-out part of the picture
+    float moshed = 0.0;
+    float blockTint = 0.0;
+    if (uDatamosh > 0.0) {
+      vec2 grid = vec2(42.0, 30.0);
+      vec2 block = floor(uv * grid);
+      vec2 group = floor(block / vec2(5.0, 3.0));
+      float id = group.x + group.y * 16.0;
+      float groupOn = step(1.0 - 0.6 * uDatamosh, rnd(id, slowHold + 200.0));
+      moshed = groupOn * step(0.15, rnd(block.x + block.y * 64.0, slowHold + 300.0));
+      vec2 drift = vec2(rnd(id, 401.0), rnd(id, 402.0)) - 0.5;
+      drift = floor(drift * vec2(16.0, 10.0) * (0.4 + 0.2 * mod(uFrame, 4.0)) + 0.5);
+      vec2 inside = fract(uv * grid);
+      inside.y *= rnd(id, 403.0) < 0.6 ? 0.1 : 1.0;
+      uv = mix(uv, (block + drift + inside) / grid, moshed);
+      blockTint = (rnd(block.x + block.y * 64.0, slowHold + 500.0) - 0.5) * moshed;
+    }
+
+    // Tear: wide and thin bands lose sync and slide sideways
+    if (uTear > 0.0) {
+      float wide = floor(vUv.y * 7.0 + rnd(hold, 11.0));
+      float thin = floor(vUv.y * 41.0 + rnd(hold, 12.0));
+      float wideOn = step(1.0 - 0.45 * uTear, rnd(wide, hold + 600.0));
+      float thinOn = step(1.0 - 0.30 * uTear, rnd(thin, hold + 700.0));
+      uv.x += wideOn * (rnd(wide, hold + 800.0) - 0.5) * 0.40 * uTear;
+      uv.x += thinOn * (rnd(thin, hold + 900.0) - 0.5) * 0.16 * uTear;
+      split += max(wideOn, thinOn) * 0.004 * uTear;
+    }
+
+    // Signal: a band rolls down three times per loop, every line jitters
+    float rolling = 0.0;
+    if (uSignal > 0.0) {
+      float y = fract(vUv.y + uLoopPhase * 3.0);
+      rolling = smoothstep(0.0, 0.02, y) * (1.0 - smoothstep(0.14, 0.18, y));
+      uv.x += (rnd(floor(vUv.y * 250.0), uFrame + 1000.0) - 0.5) * (0.006 + 0.05 * rolling) * uSignal;
+    }
+
+    uv = vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0));
+    vec3 col = texture2D(uPicture, uv).rgb;
+    if (split > 0.0) {
+      col.r = texture2D(uPicture, uv + vec2(split, 0.0)).r;
+      col.b = texture2D(uPicture, uv - vec2(split, 0.0)).b;
+    }
+
+    if (moshed > 0.5) {
+      col = floor(col * 5.0 + 0.5) / 5.0;
+      col += vec3(blockTint, -blockTint * 0.6, blockTint * 0.4) * 0.45 * uDatamosh;
+    }
+
+    if (uSignal > 0.0) {
+      vec2 speck = floor(vUv * vec2(355.0, 500.0));
+      float snow = hash12(speck + uSeed + vec2(uFrame * 17.0, uFrame * 31.0));
+      col += (snow - 0.5) * (0.35 + 0.65 * rolling) * uSignal;
+      vec2 dash = floor(vUv * vec2(18.0, 250.0));
+      float dropout = step(1.0 - 0.012 * uSignal, rnd(dash.x + dash.y * 32.0, uFrame + 1100.0));
+      col = mix(col, vec3(1.0), dropout * 0.85);
+    }
+
+    // Broken: the panel itself is damaged, so this ignores the shifts above
+    if (uBroken > 0.0) {
+      vec2 p = vUv * vec2(ASPECT, 1.0);
+      float d = 10.0;
+      for (int i = 0; i < 3; i++) {
+        float n = float(i);
+        vec2 center = vec2(rnd(n, 21.0) * ASPECT, rnd(n, 22.0));
+        d = min(d, length(p - center) - (0.05 + 0.22 * rnd(n, 23.0)) * uBroken);
+      }
+      d += ((smoothNoise(p * 7.0 + 40.0) - 0.5) * 0.16 + (smoothNoise(p * 31.0 + 80.0) - 0.5) * 0.03) * uBroken;
+      float dead = 1.0 - smoothstep(-0.002, 0.002, d);
+      float bleed = exp(-max(d, 0.0) * 30.0) * (1.0 - dead);
+      vec3 bleedCol = mix(vec3(0.45, 0.05, 0.85), vec3(0.05, 0.75, 0.95), smoothNoise(p * 5.0 + 120.0));
+
+      // Stuck columns, one screen column wide, run in from the top or the bottom edge
+      float column = floor(vUv.x * floor(uRows * ASPECT));
+      float reach = rnd(column, 33.0) * 1.5;
+      float fromEdge = rnd(column, 34.0) < 0.5 ? vUv.y : 1.0 - vUv.y;
+      float stuck = step(1.0 - 0.09 * uBroken, rnd(column, 31.0)) * step(fromEdge, reach)
+                  * step(0.12, rnd(column, hold + 1200.0));
+      float pick = rnd(column, 35.0) * 5.0;
+      vec3 stuckCol = pick < 1.0 ? vec3(1.0, 0.1, 0.2) : pick < 2.0 ? vec3(0.1, 1.0, 0.35)
+                    : pick < 3.0 ? vec3(0.15, 0.3, 1.0) : pick < 4.0 ? vec3(1.0) : vec3(0.0);
+
+      col = mix(col, bleedCol, bleed * 0.8);
+      col = mix(col, stuckCol, stuck);
+      col = mix(col, vec3(0.02, 0.015, 0.03), dead);
+    }
+
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  }
+`;
+
+const BLUR_FRAG = /* glsl */ `
+  ${SCREEN_GLSL}
+  uniform vec2 uStep;
+  uniform float uLod;
+  void main() {
+    vec3 sum = vec3(0.0);
+    float total = 0.0;
+    for (int i = -12; i <= 12; i++) {
+      float x = float(i);
+      float w = exp(-x * x / 40.0);
+      sum += toLight(texture2DLodEXT(uPicture, vUv + uStep * x, uLod).rgb) * w;
+      total += w;
+    }
+    gl_FragColor = vec4(toSrgb(sum / total), 1.0);
+  }
+`;
+
+const SCREEN_FRAG = /* glsl */ `
+  ${SCREEN_GLSL}
+  uniform sampler2D uBlur;
+  uniform int uScreen;       // 0=print, 1=crt, 2=lcd, 3=led
+  uniform float uRows;
+  uniform float uGlow;
+  uniform vec2 uResolution;
+
+  // Average light in a box of the given size, from nine mipmapped samples
+  vec3 averageLight(vec2 uv, vec2 size) {
+    float lod = log2(max(1.0, size.y * uResolution.y / 3.0));
+    vec3 sum = vec3(0.0);
+    for (int y = -1; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        sum += toLight(texture2DLodEXT(uPicture, uv + vec2(float(x), float(y)) * size / 3.0, lod).rgb);
+      }
+    }
+    return sum / 9.0;
+  }
+
+  // Both patterns below are averaged over the pixel's footprint (in periods), which keeps
+  // fine ones from beating against the pixel grid
+  float wave(float x, float footprint) {
+    float a = 3.14159265 * footprint;
+    return cos(6.2831853 * x) * sin(a) / a * (1.0 - smoothstep(0.25, 0.5, footprint));
+  }
+  float litBefore(float x, float width) { return floor(x) * width + min(fract(x), width); }
+  float stripe(float x, float width, float footprint) {
+    float h = 0.5 * footprint;
+    return (litBefore(x + h, width) - litBefore(x - h, width)) / footprint;
+  }
+
+  void main() {
+    vec2 cells = vec2(floor(uRows * ASPECT), uRows);
+    vec2 footprint = cells / uResolution;
+    vec3 blur = toLight(texture2D(uBlur, vUv).rgb);
+    vec3 light;
+
+    if (uScreen == 1) {
+      // CRT: curved face, one beam line per row, vertical red, green and blue phosphor
+      vec2 p = vUv * 2.0 - 1.0;
+      vec2 bent = p * (1.0 + vec2(0.030, 0.045) * p.yx * p.yx);
+      vec2 uv = bent * 0.5 + 0.5;
+      // Distance outside the rounded face, in half board heights
+      vec2 past = (abs(bent) - 1.0) * vec2(ASPECT, 1.0) + 0.07;
+      float outside = length(max(past, 0.0)) + min(max(past.x, past.y), 0.0) - 0.07;
+      float face = clamp(0.5 - outside * 0.5 * uResolution.y, 0.0, 1.0);
+      light = averageLight(uv, vec2(0.7 / cells.x, 0.9 / cells.y));
+      float level = dot(light, vec3(0.2126, 0.7152, 0.0722));
+      // Bright lines grow wider and close the gap between them
+      float beam = 1.0 + mix(0.85, 0.45, level) * wave(uv.y * cells.y + 0.5, footprint.y);
+      vec3 phosphor = 1.0 + 0.45 * vec3(
+        wave(uv.x * cells.x, footprint.x),
+        wave(uv.x * cells.x - 1.0 / 3.0, footprint.x),
+        wave(uv.x * cells.x - 2.0 / 3.0, footprint.x)
+      );
+      float corner = 1.0 - 0.35 * dot(p * p, p * p) * 0.5;
+      light = (light * beam * phosphor + toLight(texture2D(uBlur, uv).rgb) * 0.04 + 0.002) * corner * face;
+      blur *= face;
+    } else if (uScreen == 2) {
+      // LCD: square pixels, each three color stripes behind a black grid. Every stripe
+      // shows the part of the picture it covers, which keeps type sharper
+      vec2 at = vUv * cells;
+      vec2 cell = floor(at);
+      vec2 part = vec2(0.5, 1.0) / cells;
+      vec3 pixel = vec3(
+        averageLight((cell + vec2(1.0 / 6.0, 0.5)) / cells, part).r,
+        averageLight((cell + 0.5) / cells, part).g,
+        averageLight((cell + vec2(5.0 / 6.0, 0.5)) / cells, part).b
+      );
+      float row = stripe(at.y - 0.07, 0.86, footprint.y);
+      vec3 stripes = vec3(
+        stripe(at.x - 0.04, 0.26, footprint.x),
+        stripe(at.x - 0.04 - 1.0 / 3.0, 0.26, footprint.x),
+        stripe(at.x - 0.04 - 2.0 / 3.0, 0.26, footprint.x)
+      );
+      light = pixel * (0.45 + 1.80 * stripes) * mix(0.35, 1.0, row) + vec3(0.003, 0.003, 0.005);
+    } else if (uScreen == 3) {
+      // LED: one round diode per cell on a dark board
+      vec2 at = vUv * cells;
+      vec3 diode = averageLight((floor(at) + 0.5) / cells, 1.0 / cells);
+      float d = length(fract(at) - 0.5);
+      float soft = max(0.5 * footprint.y, 0.03);
+      float lens = (1.0 - smoothstep(0.41 - soft, 0.41 + soft, d)) * (1.0 - 1.2 * d * d);
+      light = vec3(0.004) + diode * (1.45 * lens + 0.05);
+    } else {
+      light = toLight(texture2D(uPicture, vUv).rgb);
+    }
+
+    light = min(light, 1.0);
+    light += (1.0 - light) * blur * uGlow * 0.4;
+    gl_FragColor = vec4(toSrgb(light), 1.0);
+  }
+`;
+
+const makeScreenMaterial = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
+  vertexShader: POST_VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false,
+});
+
+const glitchMat = makeScreenMaterial(GLITCH_FRAG, {
+  uPicture: { value: printTarget.texture },
+  uFrame: { value: 0 },
+  uLoopPhase: { value: 0 },
+  uSeed: { value: new THREE.Vector2() },
+  uRows: { value: 0 },
+  uTear: { value: 0 },
+  uDatamosh: { value: 0 },
+  uBroken: { value: 0 },
+  uSignal: { value: 0 },
+  uRgbSplit: { value: 0 },
+});
+const blurMats = [
+  makeScreenMaterial(BLUR_FRAG, {
+    uPicture: { value: pictureTarget.texture },
+    uStep: { value: new THREE.Vector2(1 / blurTargets[0].width, 0) },
+    uLod: { value: 0 },
+  }),
+  makeScreenMaterial(BLUR_FRAG, {
+    uPicture: { value: blurTargets[0].texture },
+    uStep: { value: new THREE.Vector2(0, 1 / BLUR_ROWS) },
+    uLod: { value: 0 },
+  }),
+];
+const screenMat = makeScreenMaterial(SCREEN_FRAG, {
+  uPicture: { value: pictureTarget.texture },
+  uBlur: { value: blurTargets[1].texture },
+  uScreen: { value: 0 },
+  uRows: { value: 0 },
+  uGlow: { value: 0 },
+  uResolution: { value: postMat.uniforms.uResolution.value }, // shared with the print pass
+});
+
+function hasScreenLook() {
+  return state.screen !== 'print' || EFFECT_KEYS.some((key) => state[key] > 0);
+}
+
+// Expects the print pass uniforms to be set
+function renderScreenLook(loopPhase, loopFrame) {
+  if (GLITCH_KEYS.some((key) => state[key] > 0)) {
+    drawPass(postMat, printTarget);
+    const u = glitchMat.uniforms;
+    u.uFrame.value = Math.floor(loopFrame / Math.max(1, Math.round(state.fps / 12)));
+    u.uLoopPhase.value = loopPhase;
+    u.uSeed.value.set(state.seed % 997, state.seed % 991);
+    u.uRows.value = state.screenDensity;
+    u.uTear.value = state.tear;
+    u.uDatamosh.value = state.datamosh;
+    u.uBroken.value = state.broken;
+    u.uSignal.value = state.signal;
+    u.uRgbSplit.value = state.rgbSplit;
+    drawPass(glitchMat, pictureTarget);
+  } else {
+    drawPass(postMat, pictureTarget);
+  }
+
+  if (state.glow > 0 || state.screen === 'crt') {
+    blurMats[0].uniforms.uLod.value = Math.max(0, Math.log2(pictureTarget.height / BLUR_ROWS));
+    blurMats.forEach((mat, i) => drawPass(mat, blurTargets[i]));
+  }
+
+  screenMat.uniforms.uScreen.value = SPEC_FIELDS.screen.values.indexOf(state.screen);
+  screenMat.uniforms.uRows.value = state.screenDensity;
+  screenMat.uniforms.uGlow.value = state.glow;
+  drawPass(screenMat, null);
+}
 
 // Pool capacities & fallback texture
 const MAX_CELL_MESHES = 220;
@@ -1625,8 +1984,14 @@ function renderFrame(timeSec) {
   setSrgbFromHex(postMat.uniforms.uPaperColor.value, state.paperHex);
   postMat.uniforms.uGrain.value = state.grain;
   postMat.uniforms.uSeedTime.value = ch.steppedT;
-  renderer.setRenderTarget(null);
-  renderer.render(postScene, postCam);
+  if (!hasScreenLook()) {
+    drawPass(postMat, null);
+    return;
+  }
+  // Pass 3 -> Screen look. Its grain restarts with the loop; plain print keeps counting up
+  const loopFrame = Math.round(ch.loopPhase * getLoopDuration() * state.fps);
+  postMat.uniforms.uSeedTime.value = loopFrame / state.fps;
+  renderScreenLook(ch.loopPhase, loopFrame);
 }
 
 // ---------------------------------------------------------------------------
@@ -1657,6 +2022,8 @@ function resizeCanvas() {
 function setRenderSize(pxW, pxH) {
   renderer.setSize(pxW, pxH, false);
   renderTarget.setSize(pxW, pxH);
+  printTarget.setSize(pxW, pxH);
+  pictureTarget.setSize(pxW, pxH);
   postMat.uniforms.uResolution.value.set(pxW, pxH);
 }
 
@@ -1888,6 +2255,13 @@ const SLIDERS = [
   ['rng-contrast', 'val-contrast', 'contrast', twoDecimals],
   ['rng-lpi', 'val-lpi', 'lpi', (v) => (v <= 1 ? 'LITHO' : `${v} LPI`)],
   ['rng-grain', 'val-grain', 'grain', twoDecimals],
+  ['rng-screen-density', 'val-screen-density', 'screenDensity', (v) => `${v} ROWS`],
+  ['rng-glow', 'val-glow', 'glow', twoDecimals],
+  ['rng-tear', 'val-tear', 'tear', twoDecimals],
+  ['rng-datamosh', 'val-datamosh', 'datamosh', twoDecimals],
+  ['rng-broken', 'val-broken', 'broken', twoDecimals],
+  ['rng-signal', 'val-signal', 'signal', twoDecimals],
+  ['rng-rgb-split', 'val-rgb-split', 'rgbSplit', twoDecimals],
   ['rng-whip', 'val-whip', 'whip', twoDecimals],
   ['rng-hold', 'val-hold', 'holdDuration', (v) => `${v.toFixed(2)}s`],
   ['rng-cascade', 'val-cascade', 'cascadeSpeed', times],
@@ -1900,7 +2274,19 @@ function syncSliderOutput({ output, key, label }) {
 }
 
 function syncSegGroup(group, attr, value) {
-  group.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', Number(b.dataset[attr]) === value));
+  group.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset[attr] === String(value)));
+}
+
+function screenPresetState(preset) {
+  return { ...Object.fromEntries(EFFECT_KEYS.map((key) => [key, 0])), ...preset };
+}
+
+function syncScreenUI() {
+  syncSegGroup(dom.screenGroup, 'screen', state.screen);
+  dom.screenPresets.querySelectorAll('[data-look]').forEach((btn) => {
+    const look = screenPresetState(SCREEN_PRESETS[btn.dataset.look]);
+    btn.classList.toggle('is-active', Object.keys(look).every((key) => look[key] === state[key]));
+  });
 }
 
 function setPlaying(on) {
@@ -1925,6 +2311,7 @@ function syncControls() {
   dom.hudFps.textContent = `${state.fps} FPS`;
   dom.valSeed.textContent = `SEED ${state.seed}`;
   setPlaying(state.playing);
+  syncScreenUI();
   syncColorUI();
   syncTypoUI();
   syncPlateModeUI();
@@ -2072,6 +2459,21 @@ function bindUI() {
   dom.btnSwapColors.addEventListener('click', () => setColors(state.paperHex, state.inkHex));
   dom.inpInk.addEventListener('input', (e) => setColors(e.target.value, state.paperHex));
   dom.inpPaper.addEventListener('input', (e) => setColors(state.inkHex, e.target.value));
+
+  // Screen
+  dom.screenGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-screen]');
+    if (!btn) return;
+    state.screen = btn.dataset.screen;
+    syncScreenUI();
+  });
+  dom.screenPresets.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-look]');
+    if (!btn) return;
+    Object.assign(state, screenPresetState(SCREEN_PRESETS[btn.dataset.look]));
+    syncControls();
+  });
+  document.getElementById('screen-section').addEventListener('input', syncScreenUI);
 
   dom.fpsGroup.addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn');

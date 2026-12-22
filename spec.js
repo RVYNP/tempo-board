@@ -40,6 +40,16 @@ export const SPEC_FIELDS = {
   lpi: integer(45, 0, 90), // 0 or 1 = hard threshold, no halftone dots
   grain: number(0.3, 0, 0.8),
 
+  // Screen: drawn over the printed board. 'print' with every effect at 0 skips it
+  screen: choice('print', ['print', 'crt', 'lcd', 'led']),
+  screenDensity: integer(200, 60, 240), // scanlines, pixel rows or diode rows down the board
+  glow: number(0, 0, 1),
+  tear: number(0, 0, 1),
+  datamosh: number(0, 0, 1),
+  broken: number(0, 0, 1),
+  signal: number(0, 0, 1),
+  rgbSplit: number(0, 0, 1),
+
   // Text. '|' splits a stamp into left/right, '/' splits the hero subhead into lines
   heroWord: text('TEMPO', 24),
   heroSub: text('DYNAMIK DER / GROSS-STADT', 48),
