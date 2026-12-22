@@ -1441,10 +1441,12 @@ function evaluateChoreography(rawTime, plan) {
 // ---------------------------------------------------------------------------
 // Scene Placement Helpers (Spread [0..1] Top-Down -> Ortho NDC [-1..1])
 // ---------------------------------------------------------------------------
-function setMeshRect(mesh, x0, y0, w, h, z) {
+// Higher layers print on top. Depth testing is off, so the draw order has to say so.
+function setMeshRect(mesh, x0, y0, w, h, layer) {
   const cx = x0 + w * 0.5;
   const cy = y0 + h * 0.5;
-  mesh.position.set(cx * 2 - 1, 1 - cy * 2, z);
+  mesh.position.set(cx * 2 - 1, 1 - cy * 2, 0);
+  mesh.renderOrder = layer;
   mesh.scale.set(w * 2, h * 2, 1);
   mesh.visible = true;
 }
@@ -1649,11 +1651,11 @@ function renderFrame(timeSec) {
   }
 
   // 2. Heavy Structural Vertical Tracks + Architectural Perimeter Frame Beams
-  const placeBeam = (x, y, w, h, z = 0.5) => {
+  const placeBeam = (x, y, w, h, layer) => {
     const r = allocRule();
     if (!r) return;
     r.material.uniforms.uClipRect.value.set(0, 0, 1, 1);
-    setMeshRect(r, x, y, w, h, z);
+    setMeshRect(r, x, y, w, h, layer);
   };
 
   // Perimeter heavy architectural frame (driven by bezelWidth)

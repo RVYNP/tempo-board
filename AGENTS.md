@@ -203,8 +203,8 @@ The number keys cover the first nine modes only.
 ## Rules that must stay true
 
 1. **Arrows never point at each other.** No `→` may have a `←` in any column to its right, whatever the row, because the columns scroll past each other. `keepArrowsApart` in `grid.js` enforces this, so every layout must go through `buildGridPlan`.
-2. **The loop is seamless.** Every track in `grid.js` ends where it starts after eight beats: the columns scroll exactly one full height and the gears make one full turn. The patterns close too, with one known exception: about a third of `plateSeed` values give a `moire` made of two sets of curved lines, and that one jumps when the loop restarts. If you see it, pick another `plateSeed`. The step rate rounds the loop to whole frames, so for an exact join choose timing where `loopDuration × fps` is a whole number, as `examples/board.json` does.
-3. **Text fits its cell.** Type shrinks and wraps to its cell, and is never stretched. The single-line fields fit up to their character limits, but become very small. Keep a caption under about 300 characters and 10 lines. Two things do cut text by design: the frame, as cells scroll past it, and the column and row rules, which cross the black-out banner. Set `blackoutSlam` to `false` if the banner must not appear.
+2. **The loop is seamless.** Every track in `grid.js` ends where it starts after eight beats: the columns scroll exactly one full height and the gears make one full turn. The patterns close too. The step rate rounds the loop to whole frames, so for an exact join choose timing where `loopDuration × fps` is a whole number, as `examples/board.json` does.
+3. **Text fits its cell.** Type shrinks and wraps to its cell, and is never stretched. The single-line fields fit up to their character limits, but become very small. Keep a caption under about 300 characters and 10 lines. Only the frame cuts text, as cells scroll past it and as the black-out banner slides in and out. While the banner stands still it lies on top of every rule and its text is whole. Set `blackoutSlam` to `false` if the banner must not appear.
 4. **Two colors only.** Every pixel is ink, paper or a blend of the two.
 
 ## Check the result
@@ -223,7 +223,7 @@ Then look at an exported still:
 
 Exporting the same spec twice on the same machine gives identical files. To confirm that a code change left the look alone, export a few specs before and after and compare the files.
 
-`check_grid.mjs` covers the movement of the grid, not the patterns. To check that a pattern closes, open the page and run this in its console. It compares the picture just before the loop ends with the one at the start:
+`check_grid.mjs` covers the movement of the grid, not the patterns. To check that a pattern closes, open the page and run this in its console. It compares the picture just before the loop ends with the one at the start, tile by tile, so a change in one corner counts too:
 
 ```js
 const { drawPlate } = await import('/generators.js');
@@ -235,10 +235,15 @@ const pixels = (seed, phase) => {
 const jumps = [];
 for (let seed = 1; seed <= 40; seed++) {
   const [end, start] = [pixels(seed, 0.9999), pixels(seed, 0)];
-  const jump = end.reduce((sum, v, i) => sum + Math.abs(v - start[i]), 0) / end.length;
-  if (jump > 1.5) jumps.push(seed);
+  const tiles = new Array(144).fill(0); // 12 × 12 tiles of 16 pixels
+  for (let i = 0; i < end.length; i += 4) {
+    const x = (i / 4) % 192;
+    const y = Math.floor(i / 4 / 192);
+    tiles[Math.floor(y / 16) * 12 + Math.floor(x / 16)] += Math.abs(end[i] - start[i]) / 256;
+  }
+  if (Math.max(...tiles) > 20) jumps.push(seed);
 }
 console.log('seeds that jump:', jumps);
 ```
 
-Change `mode` to your pattern. The list must be empty. With `mode: 'moire'` it is not, for the reason given above. A pattern that moves in whole steps, as `dotlattice` does, may need a closer look by eye.
+Change `mode` to your pattern. The list must be empty. A pattern that moves in whole steps, as `dotlattice` does, may need a closer look by eye.

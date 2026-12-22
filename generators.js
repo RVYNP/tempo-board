@@ -339,10 +339,11 @@ function drawMoire(ctx, w, h, rng, complexity, chaos, phase) {
       ctx.strokeStyle = strokeCol;
       ctx.lineWidth = step * (0.44 + complexity * 0.08);
 
-      const offset = shiftPhase * step;
       for (let i = -lineCount; i <= lineCount; i++) {
-        const y = i * step + offset;
-        const curve = Math.sin((i / lineCount) * Math.PI * (2 + chaos * 2) + phase * TAU) * bend;
+        // The bend follows the line's position, so after one loop each line lands exactly on the next
+        const pos = i + shiftPhase;
+        const y = pos * step;
+        const curve = Math.sin((pos / lineCount) * Math.PI * (2 + chaos * 2) + phase * TAU) * bend;
         ctx.beginPath();
         ctx.moveTo(-span, y - curve * 0.35);
         ctx.quadraticCurveTo(0, y + curve, span, y - curve * 0.35);
@@ -388,7 +389,12 @@ function drawMoire(ctx, w, h, rng, complexity, chaos, phase) {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = spacing * 0.48;
       const frac = ((phase * dir) % 1 + 1) % 1;
-      for (let i = 0; i <= ringCount + 1; i++) {
+      // Rings run past the farthest corner, so none appears or vanishes in view when the loop restarts
+      const cos = Math.cos(rot);
+      const sin = Math.sin(rot);
+      const cornerR = (x, y) => Math.hypot((x - cx) * cos + (y - cy) * sin, ((y - cy) * cos - (x - cx) * sin) / squash);
+      const reach = Math.max(cornerR(0, 0), cornerR(w, 0), cornerR(0, h), cornerR(w, h)) + spacing;
+      for (let i = 0; (i + frac) * spacing < reach; i++) {
         const r = (i + frac) * spacing;
         if (r <= 1) continue;
         ctx.beginPath();
