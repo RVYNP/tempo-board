@@ -1,0 +1,14 @@
+# System files
+.DS_Store
+Thumbs.db
+
+# Exports
+out/
+*.mp4
+*.webm
+
+# Python and Node
+__pycache__/
+*.pyc
+.venv/
+node_modules/

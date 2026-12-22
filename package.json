@@ -1,0 +1,9 @@
+{
+  "name": "dynamik-typophoto",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "check": "node tools/check_grid.mjs"
+  }
+}

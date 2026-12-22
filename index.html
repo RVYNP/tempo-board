@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DYNAMIK // TYPOPHOTO — 1927 Sliding Grid Machine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Main WebGL Stage -->
+    <main id="stage" class="stage" aria-label="Dynamik der Gross-Stadt Interactive Typophoto Spread">
+      <div id="canvas-wrap" class="canvas-wrap">
+        <canvas id="gl-canvas"></canvas>
+      </div>
+
+      <!-- Minimal Floating Top-Left HUD (always unobtrusive, extra useful when sidebar collapsed) -->
+      <div class="stage-hud" id="stage-hud">
+        <button id="btn-toggle-sidebar-float" class="hud-btn" title="Toggle Controls (H)">
+          <span class="hud-dot"></span>
+          <span>CONTROLS [H]</span>
+        </button>
+        <div class="hud-pill" id="hud-beat-status">BEAT 01/08 · HOLD</div>
+        <div class="hud-pill" id="hud-fps-badge">12 FPS</div>
+        <div class="hud-pill" id="hud-plate-badge">ABSTRACT MIX</div>
+        <button id="btn-open-ideas-float" class="hud-btn hud-btn-accent" title="Photography Direction & Ideas (I)">
+          PHOTO IDEAS [I]
+        </button>
+      </div>
+
+      <!-- Drag-and-Drop Overlay -->
+      <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+        <div class="drop-overlay-box">
+          <div class="drop-kicker">LITH-FILM DUOTONE INGEST</div>
+          <div class="drop-title">DROP PHOTOGRAPHS INTO GRID</div>
+          <div class="drop-sub">JPG · PNG · WEBP — AUTO-MAPPED TO STRICT 2-COLOR HALFTONE</div>
+        </div>
+      </div>
+
+      <!-- Recording Indicator -->
+      <div id="rec-badge" class="rec-badge" hidden>
+        <span class="rec-dot"></span>
+        <span id="rec-label">REC 00.0s / 12.0s</span>
+      </div>
+    </main>
+
+    <!-- Compact Utilitarian Swiss Dark Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Typophoto Controls">
+      <header class="sb-header">
+        <div class="sb-brand">
+          <div class="sb-title">DYNAMIK // TYPOPHOTO</div>
+          <div class="sb-subtitle">MOHOLY-NAGY 1927 · 2-COLOR GRID</div>
+        </div>
+        <button id="btn-collapse" class="icon-btn" title="Hide Sidebar (H)" aria-label="Hide Sidebar">×</button>
+      </header>
+
+      <div class="sb-scroll">
+        <!-- Transport & Capture -->
+        <section class="sb-section">
+          <div class="sb-label-row">
+            <span class="sb-label">TRANSPORT &amp; CAPTURE</span>
+            <span class="sb-meta" id="sb-beat-readout">01 / 08</span>
+          </div>
+          <div class="btn-grid-3">
+            <button id="btn-play" class="btn btn-primary" title="Play / Pause (Space)">PAUSE</button>
+            <button id="btn-step-prev" class="btn" title="Previous Beat (←)">◀ BEAT</button>
+            <button id="btn-step-next" class="btn" title="Next Beat (→)">BEAT ▶</button>
+          </div>
+          <div class="slider-group mt-8">
+            <div class="slider-row">
+              <label for="rng-scrub">Loop Position</label>
+              <output id="val-scrub">0%</output>
+            </div>
+            <input type="range" id="rng-scrub" min="0" max="1" step="0.002" value="0" />
+          </div>
+          <div class="btn-grid-2 mt-6">
+            <button id="btn-export-png" class="btn">EXPORT PNG</button>
+            <button id="btn-record-webm" class="btn">REC LOOP WEBM</button>
+          </div>
+          <div class="btn-grid-2 mt-6">
+            <button id="btn-export-spec" class="btn" title="Save every board setting as JSON">EXPORT JSON</button>
+            <button id="btn-import-spec" class="btn" title="Load a board from JSON">IMPORT JSON</button>
+          </div>
+          <input type="file" id="inp-import-spec" accept=".json,application/json" hidden />
+        </section>
+
+        <!-- Grid Layout -->
+        <section class="sb-section">
+          <div class="sb-label-row">
+            <span class="sb-label">GRID LAYOUT</span>
+            <span class="sb-meta" id="val-seed">SEED 1927</span>
+          </div>
+
+          <div class="seg-label">COLUMNS × ROWS</div>
+          <div class="btn-grid-2">
+            <div class="seg-group seg-group-3" id="cols-group" role="group" aria-label="Grid Columns">
+              <button class="seg-btn" data-cols="4">4C</button>
+              <button class="seg-btn is-active" data-cols="6">6C</button>
+              <button class="seg-btn" data-cols="8">8C</button>
+            </div>
+            <div class="seg-group seg-group-3" id="rows-group" role="group" aria-label="Grid Rows per Column">
+              <button class="seg-btn" data-rows="6">6R</button>
+              <button class="seg-btn is-active" data-rows="8">8R</button>
+              <button class="seg-btn" data-rows="10">10R</button>
+            </div>
+          </div>
+
+          <div class="slider-group mt-10">
+            <div class="slider-row">
+              <label for="rng-frame-width">Frame Width</label>
+              <output id="val-frame-width">1.00×</output>
+            </div>
+            <input type="range" id="rng-frame-width" min="0.25" max="3.0" step="0.05" value="1.00" />
+
+            <div class="slider-row">
+              <label for="rng-rule-width">Rule Width</label>
+              <output id="val-rule-width">1.00×</output>
+            </div>
+            <input type="range" id="rng-rule-width" min="0.20" max="2.5" step="0.05" value="1.00" />
+
+            <div class="slider-row">
+              <label for="rng-cog-amount">Cog Amount</label>
+              <output id="val-cog-amount">100%</output>
+            </div>
+            <input type="range" id="rng-cog-amount" min="0" max="1" step="0.05" value="1" />
+          </div>
+
+          <button id="btn-shuffle" class="btn btn-block mt-8" title="Shuffle Grid Layout (R)">SHUFFLE GRID [R]</button>
+        </section>
+
+        <!-- Procedural Abstract Plates -->
+        <section class="sb-section" id="procedural-section">
+          <div class="sb-label-row">
+            <span class="sb-label">PROCEDURAL ABSTRACT PLATES</span>
+            <span class="sb-meta" id="val-plate-seed">PLATE SEED 402</span>
+          </div>
+
+          <div class="mode-pill-grid" id="plate-mode-grid" role="group" aria-label="Plate Generator Mode">
+            <button class="mode-pill is-active" data-mode="mix" title="All 8 procedural families, one per slot (1)">
+              <span class="pill-key">1</span><span>Abstract Mix</span>
+            </button>
+            <button class="mode-pill" data-mode="photogram" title="Moholy-Nagy darkroom rayograph &amp; light plumes (2)">
+              <span class="pill-key">2</span><span>Photogram</span>
+            </button>
+            <button class="mode-pill" data-mode="moire" title="Grignani optical tunnels &amp; dual-grating beats (3)">
+              <span class="pill-key">3</span><span>Moiré</span>
+            </button>
+            <button class="mode-pill" data-mode="slitscan" title="Directional speed smears &amp; strobe-echo bands (4)">
+              <span class="pill-key">4</span><span>Slit-Scan</span>
+            </button>
+            <button class="mode-pill" data-mode="liquid" title="Domain-warped ferrofluid &amp; topographic contours (5)">
+              <span class="pill-key">5</span><span>Liquid Litho</span>
+            </button>
+            <button class="mode-pill" data-mode="macroglyph" title="500% sculptural counter-forms &amp; film sprockets (6)">
+              <span class="pill-key">6</span><span>Macro Glyph</span>
+            </button>
+            <button class="mode-pill" data-mode="shadowfold" title="Raking-light paper facets &amp; stepped shadow slats (7)">
+              <span class="pill-key">7</span><span>Shadow Fold</span>
+            </button>
+            <button class="mode-pill" data-mode="dotlattice" title="After Xylor Jane, Dancing Dogs (2022): 45° dot grid &amp; diamond bands (8)">
+              <span class="pill-key">8</span><span>Dot Lattice</span>
+            </button>
+            <button class="mode-pill" data-mode="woodcut" title="After the later Portuguese playing-card pattern: woodcut fills (9)">
+              <span class="pill-key">9</span><span>Woodcut Card</span>
+            </button>
+          </div>
+
+          <div class="plate-mode-desc" id="plate-mode-desc">All 8 procedural families, one per slot</div>
+
+          <div class="btn-grid-1 mt-8">
+            <button id="btn-regen-plates" class="btn btn-primary" title="Regenerate Abstract Plate Seed (G)">REGENERATE PLATES [G]</button>
+          </div>
+
+          <button id="btn-live-plates" class="toggle-row is-on mt-6" type="button" aria-pressed="true" title="Step-evolve procedural plates in lockstep with the grid FPS">
+            <span class="toggle-text">
+              <span class="toggle-title">LIVE STEPPED PLATES</span>
+              <span class="toggle-sub">LOOP-SYNCED AT STEPPED FPS</span>
+            </span>
+            <span class="toggle-badge" id="val-live-plates">ON</span>
+          </button>
+
+          <div class="slider-group mt-10">
+            <div class="slider-row">
+              <label for="rng-complexity">Complexity</label>
+              <output id="val-complexity">0.65</output>
+            </div>
+            <input type="range" id="rng-complexity" min="0.20" max="1.00" step="0.02" value="0.65" />
+
+            <div class="slider-row">
+              <label for="rng-chaos">Chaos / Warp</label>
+              <output id="val-chaos">0.45</output>
+            </div>
+            <input type="range" id="rng-chaos" min="0.00" max="1.00" step="0.02" value="0.45" />
+          </div>
+        </section>
+
+        <!-- Editable Typophoto Copy Blocks (values filled from app state by syncTypoUI) -->
+        <section class="sb-section" id="typo-section">
+          <div class="sb-label-row">
+            <span class="sb-label">TYPO &amp; COPY BLOCKS</span>
+            <span class="sb-meta">CLICK TEXT TO EDIT</span>
+          </div>
+
+          <div class="copy-preset-grid" id="copy-presets" role="group" aria-label="Copy Presets">
+            <button class="mode-pill copy-preset" data-copy="bauhaus" title="Original 1927 German copy">1927 Bauhaus</button>
+            <button class="mode-pill copy-preset" data-copy="english" title="English studio copy">English Studio</button>
+            <button class="mode-pill copy-preset" data-copy="minimal" title="Minimal index copy">Minimal</button>
+            <button class="mode-pill copy-preset" data-copy="notext" title="Replace every text block with an abstract plate">No Text</button>
+          </div>
+
+          <div class="btn-grid-2 mt-6">
+            <button id="btn-text-blocks" class="toggle-row is-on" type="button" aria-pressed="true" title="Show text compartments (off = abstract plates, text is kept)">
+              <span class="toggle-title">TEXT BLOCKS</span>
+              <span class="toggle-badge" id="val-text-blocks">ON</span>
+            </button>
+            <button id="btn-blackout-slam" class="toggle-row is-on" type="button" aria-pressed="true" title="Show the full-spread black-out cue banner">
+              <span class="toggle-title">BLACKOUT SLAM</span>
+              <span class="toggle-badge" id="val-blackout-slam">ON</span>
+            </button>
+          </div>
+
+          <label class="text-field mt-8">
+            <span>DISPLAY FONT</span>
+            <select id="sel-display-font">
+              <option value="barlow">Barlow Condensed</option>
+              <option value="grotesk">Space Grotesk</option>
+              <option value="plexmono">IBM Plex Mono</option>
+              <option value="georgia">Georgia Serif</option>
+            </select>
+          </label>
+
+          <div class="field-grid-2 mt-6">
+            <label class="text-field">
+              <span>HERO WORD</span>
+              <input type="text" id="inp-hero" maxlength="24" />
+            </label>
+            <label class="text-field">
+              <span>NUMERAL</span>
+              <input type="text" id="inp-numeral" maxlength="8" />
+            </label>
+          </div>
+          <label class="text-field mt-6">
+            <span>BLACK-OUT CUE</span>
+            <input type="text" id="inp-cue" maxlength="72" />
+          </label>
+          <label class="text-field mt-6">
+            <span>MICRO-CAPTIONS (1 PER LINE)</span>
+            <textarea id="inp-captions" rows="4"></textarea>
+          </label>
+
+          <details class="sub-details mt-8">
+            <summary>SECONDARY STAMPS &amp; META</summary>
+            <div class="sub-details-body">
+              <label class="text-field">
+                <span>HERO SUBHEAD (LINE 1 / LINE 2)</span>
+                <input type="text" id="inp-hero-sub" maxlength="48" />
+              </label>
+              <label class="text-field">
+                <span>HEADER STAMP (LEFT | RIGHT)</span>
+                <input type="text" id="inp-header-stamp" maxlength="48" />
+              </label>
+              <label class="text-field">
+                <span>NUMERAL TAG</span>
+                <input type="text" id="inp-numeral-tag" maxlength="32" />
+              </label>
+              <label class="text-field">
+                <span>BLACK-OUT META (LEFT | RIGHT)</span>
+                <input type="text" id="inp-blackout-meta" maxlength="64" />
+              </label>
+              <label class="text-field">
+                <span>CAPTION FOOTER</span>
+                <input type="text" id="inp-caption-footer" maxlength="56" />
+              </label>
+            </div>
+          </details>
+        </section>
+
+        <!-- Photography Input & Ideas -->
+        <section class="sb-section">
+          <div class="sb-label-row">
+            <span class="sb-label">PHOTOGRAPHY DECK</span>
+            <span class="sb-meta" id="photo-count">8 ABSTRACT PLATES</span>
+          </div>
+          <label class="dropzone" for="inp-files" id="sidebar-dropzone">
+            <input type="file" id="inp-files" accept="image/*" multiple hidden />
+            <span class="dz-main">+ DROP OR SELECT PHOTOS</span>
+            <span class="dz-sub">MULTI-FILE · SWITCHES TO PHOTO MODE</span>
+          </label>
+          <div class="btn-grid-2 mt-6">
+            <button id="btn-open-ideas" class="btn btn-accent">DECK &amp; IDEAS [I]</button>
+            <button id="btn-reset-photos" class="btn">USE PATTERNS</button>
+          </div>
+        </section>
+
+        <!-- Strict Two-Color System -->
+        <section class="sb-section">
+          <div class="sb-label-row">
+            <span class="sb-label">STRICT TWO-COLOR INK / PAPER</span>
+            <button id="btn-swap-colors" class="mini-btn" title="Invert Ink & Paper">⇄ SWAP</button>
+          </div>
+          <div class="preset-grid" id="color-presets">
+            <button class="preset-chip is-active" data-preset="lith" data-ink="#0B0B0C" data-paper="#EFECE3">
+              <span class="swatch-pair"><i style="background:#0B0B0C"></i><i style="background:#EFECE3"></i></span>
+              <span>Lith Black</span>
+            </button>
+            <button class="preset-chip" data-preset="red" data-ink="#C41E14" data-paper="#F3ECE0">
+              <span class="swatch-pair"><i style="background:#C41E14"></i><i style="background:#F3ECE0"></i></span>
+              <span>Signal Red</span>
+            </button>
+            <button class="preset-chip" data-preset="blue" data-ink="#102C57" data-paper="#F4EFE2">
+              <span class="swatch-pair"><i style="background:#102C57"></i><i style="background:#F4EFE2"></i></span>
+              <span>Prussian</span>
+            </button>
+            <button class="preset-chip" data-preset="invert" data-ink="#F2EFE6" data-paper="#0B0B0C">
+              <span class="swatch-pair"><i style="background:#F2EFE6"></i><i style="background:#0B0B0C"></i></span>
+              <span>Inverted</span>
+            </button>
+          </div>
+
+          <div class="color-row mt-8">
+            <label class="color-field">
+              <span>INK</span>
+              <input type="color" id="inp-ink" value="#0B0B0C" />
+              <code id="val-ink">#0B0B0C</code>
+            </label>
+            <label class="color-field">
+              <span>PAPER</span>
+              <input type="color" id="inp-paper" value="#EFECE3" />
+              <code id="val-paper">#EFECE3</code>
+            </label>
+          </div>
+
+          <div class="slider-group mt-10">
+            <div class="slider-row">
+              <label for="rng-contrast">Photo Contrast</label>
+              <output id="val-contrast">1.40</output>
+            </div>
+            <input type="range" id="rng-contrast" min="0.7" max="2.5" step="0.05" value="1.40" />
+
+            <div class="slider-row">
+              <label for="rng-lpi">Halftone Screen</label>
+              <output id="val-lpi">45 LPI</output>
+            </div>
+            <input type="range" id="rng-lpi" min="0" max="90" step="1" value="45" />
+
+            <div class="slider-row">
+              <label for="rng-grain">Lith-Film Grain</label>
+              <output id="val-grain">0.30</output>
+            </div>
+            <input type="range" id="rng-grain" min="0" max="0.8" step="0.02" value="0.30" />
+          </div>
+        </section>
+
+        <!-- Stepped Motion & Grid Choreography -->
+        <section class="sb-section">
+          <div class="sb-label-row">
+            <span class="sb-label">CHOREOGRAPHY &amp; CADENCE</span>
+          </div>
+
+          <div class="seg-label">STEPPED FPS</div>
+          <div class="seg-group" id="fps-group">
+            <button class="seg-btn" data-fps="8">8</button>
+            <button class="seg-btn is-active" data-fps="12">12</button>
+            <button class="seg-btn" data-fps="24">24</button>
+            <button class="seg-btn" data-fps="60">60</button>
+          </div>
+
+          <div class="slider-group mt-10">
+            <div class="slider-row">
+              <label for="rng-whip">Whip Steepness</label>
+              <output id="val-whip">0.85</output>
+            </div>
+            <input type="range" id="rng-whip" min="0.65" max="0.96" step="0.01" value="0.85" />
+
+            <div class="slider-row">
+              <label for="rng-hold">Hold Duration</label>
+              <output id="val-hold">0.85s</output>
+            </div>
+            <input type="range" id="rng-hold" min="0.20" max="2.40" step="0.05" value="0.85" />
+
+            <div class="slider-row">
+              <label for="rng-cascade">Cascade Speed</label>
+              <output id="val-cascade">1.00×</output>
+            </div>
+            <input type="range" id="rng-cascade" min="0.50" max="2.20" step="0.05" value="1.00" />
+          </div>
+
+          <button id="btn-blackout-now" class="btn btn-block mt-8" title="Trigger Blackout Cue Beat">BLACKOUT BEAT</button>
+        </section>
+
+      </div>
+
+      <footer class="sb-footer">
+        <span class="sb-footer-hint">Click text on the spread to edit it</span>
+        <span>SPACE Play</span>
+        <span>G Plates</span>
+        <span>R Grid</span>
+        <span>H UI</span>
+      </footer>
+    </aside>
+
+    <!-- Photography Ideas & Curatorial Drawer -->
+    <section id="ideas-drawer" class="ideas-drawer" aria-hidden="true" aria-label="Photography Ideas for Two-Color Typophoto">
+      <div class="ideas-header">
+        <div>
+          <div class="ideas-kicker">CURATORIAL GUIDE · STRICT 2-COLOR LITH-FILM</div>
+          <h2 class="ideas-title">WHAT PHOTOGRAPHY WORKS BEST HERE?</h2>
+        </div>
+        <button id="btn-close-ideas" class="icon-btn" aria-label="Close Ideas Drawer">×</button>
+      </div>
+
+      <div class="ideas-body">
+        <div class="ideas-principle">
+          <strong>THE TWO-COLOR RULE:</strong> When every photograph collapses strictly into Ink + Paper at 45 LPI halftone, <em>silhouette, directional lighting, and graphic lines</em> carry the whole frame. Flat overcast grays flatten out; hard flash, overhead geometry, and strong dark/light separation punch immediately through the black grid rails.
+        </div>
+
+        <div class="ideas-grid">
+          <article class="idea-card">
+            <div class="idea-num">01</div>
+            <h3>HIGH-ANGLE INFRASTRUCTURE</h3>
+            <p>Fire escapes, stairwells, bridges, cranes, scaffolding, and shadowed courtyards shot straight down or straight up. Direct lineage to Moholy-Nagy's 1927 <em>New Vision</em>.</p>
+            <div class="idea-tag">HARD NOON SUN · DIAGONAL SHADOWS</div>
+          </article>
+
+          <article class="idea-card">
+            <div class="idea-num">02</div>
+            <h3>HARD-FLASH STUDIO FASHION</h3>
+            <p>Direct on-camera flash or sharp side rim-light on white/black seamless. Cropped boots, leather, sunglasses, sculptural silhouettes, hands, and stark editorial posture.</p>
+            <div class="idea-tag">DIRECT FLASH · CRISP SILHOUETTE</div>
+          </article>
+
+          <article class="idea-card">
+            <div class="idea-num">03</div>
+            <h3>STREET SIGNAGE &amp; INTERIORS</h3>
+            <p>Diner chrome, drugstore counters, tiled walls, storefront glass, neon lettering, crosswalks, and subway turnstiles — real architectural rhythm that echoes the grid bars.</p>
+            <div class="idea-tag">GLASS · CHROME · GRAPHIC TYPE</div>
+          </article>
+
+          <article class="idea-card">
+            <div class="idea-num">04</div>
+            <h3>SCANNER FLATLAYS &amp; PHOTOGRAMS</h3>
+            <p>Keys, hardware, eyewear, vinyl sleeves, receipts, flowers, or metal tools laid directly onto a flatbed scanner or harsh overhead paper — instant pure-ink Bauhaus photogram energy.</p>
+            <div class="idea-tag">OVERHEAD · ZERO MIDTONE CLUTTER</div>
+          </article>
+
+          <article class="idea-card">
+            <div class="idea-num">05</div>
+            <h3>KINETIC BLUR &amp; TRANSIT</h3>
+            <p>1/15s shutter panning on trains, escalators, spinning wheels, crowds crossing streets, or elevator cables. Motion streaks convert into kinetic ink speed-lines in 45 LPI halftone.</p>
+            <div class="idea-tag">SLOW SHUTTER · LINEAR MOTION</div>
+          </article>
+
+          <article class="idea-card">
+            <div class="idea-num">06</div>
+            <h3>ARCHIVAL &amp; TECHNICAL PLATES</h3>
+            <p>Library of Congress FSA/OWI stills, 1920s–60s cinema frame grabs, industrial machinery catalogs, and newspaper microfilm — already engineered for high-contrast B&amp;W print.</p>
+            <div class="idea-tag">PUBLIC DOMAIN · HIGH TONAL PUNCH</div>
+          </article>
+        </div>
+
+        <div class="deck-section">
+          <div class="deck-header">
+            <span class="sb-label">ACTIVE PHOTO DECK (CLICK TO FEATURE NEXT · DRAG MORE ONTO CANVAS)</span>
+            <span class="sb-meta" id="drawer-photo-count">8 LOADED</span>
+          </div>
+          <div id="photo-deck-grid" class="photo-deck-grid"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
