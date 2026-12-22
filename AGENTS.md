@@ -66,7 +66,7 @@ Opening `index.html` directly from disk does not work, because browsers block Ja
 ## Board spec
 
 ```json
-{ "version": 3, "source": "dynamik-typophoto", "state": { "seed": 4711, "gridCols": 6 } }
+{ "version": 3, "source": "tempo-board", "state": { "seed": 4711, "gridCols": 6 } }
 ```
 
 Only `state` is read. `version` and `source` are written by the app for your information. Fields you leave out keep their current value, which is the default on a freshly loaded page. A value of the wrong type or outside its range rejects the whole spec with an error that names the field. Unknown fields are ignored with a console warning.

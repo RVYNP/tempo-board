@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// DYNAMIK // TYPOPHOTO — Procedural Abstract Plate Generators
+// Tempo Board: Procedural Abstract Plate Generators
 // Outputs dramatic high-contrast grayscale tonal plates (#000 .. #fff)
 // designed specifically for Pass 1 (lith-film S-curve + 45° Euclidean halftone)
 // and Pass 2 (strict two-color Ink/Paper + newsprint grain).

@@ -841,8 +841,8 @@ const SCREEN_FRAG = /* glsl */ `
       light = averageLight(uv, vec2(0.7 / cells.x, 0.9 / cells.y));
       float level = dot(light, vec3(0.2126, 0.7152, 0.0722));
       // Bright lines grow wider and close the gap between them
-      float beam = 1.0 + mix(0.85, 0.45, level) * wave(uv.y * cells.y + 0.5, footprint.y);
-      vec3 phosphor = 1.0 + 0.45 * vec3(
+      float beam = 1.0 + mix(0.85, 0.22, level) * wave(uv.y * cells.y + 0.5, footprint.y);
+      vec3 phosphor = 1.0 + 0.30 * vec3(
         wave(uv.x * cells.x, footprint.x),
         wave(uv.x * cells.x - 1.0 / 3.0, footprint.x),
         wave(uv.x * cells.x - 2.0 / 3.0, footprint.x)
@@ -867,15 +867,15 @@ const SCREEN_FRAG = /* glsl */ `
         stripe(at.x - 0.04 - 1.0 / 3.0, 0.26, footprint.x),
         stripe(at.x - 0.04 - 2.0 / 3.0, 0.26, footprint.x)
       );
-      light = pixel * (0.45 + 1.80 * stripes) * mix(0.35, 1.0, row) + vec3(0.003, 0.003, 0.005);
+      light = pixel * (0.72 + 1.08 * stripes) * mix(0.55, 1.0, row) + vec3(0.003, 0.003, 0.005);
     } else if (uScreen == 3) {
       // LED: one round diode per cell on a dark board
       vec2 at = vUv * cells;
       vec3 diode = averageLight((floor(at) + 0.5) / cells, 1.0 / cells);
       float d = length(fract(at) - 0.5);
       float soft = max(0.5 * footprint.y, 0.03);
-      float lens = (1.0 - smoothstep(0.41 - soft, 0.41 + soft, d)) * (1.0 - 1.2 * d * d);
-      light = vec3(0.004) + diode * (1.45 * lens + 0.05);
+      float lens = (1.0 - smoothstep(0.45 - soft, 0.45 + soft, d)) * (1.0 - 0.8 * d * d);
+      light = vec3(0.004) + diode * (0.90 * lens + 0.32);
     } else {
       light = toLight(texture2D(uPicture, vUv).rgb);
     }
@@ -2035,7 +2035,7 @@ function exportPng() {
   renderFrame(state.elapsed);
   const link = document.createElement('a');
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  link.download = `dynamik-typophoto-${state.seed}-${stamp}.png`;
+  link.download = `tempo-board-${state.seed}-${stamp}.png`;
   link.href = dom.canvas.toDataURL('image/png');
   link.click();
 }
@@ -2103,7 +2103,7 @@ function toggleRecordLoop() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `dynamik-typophoto-loop-seed${state.seed}.webm`;
+    a.download = `tempo-board-loop-seed${state.seed}.webm`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
@@ -2330,7 +2330,7 @@ function exportSpecJson() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `dynamik-board-seed${state.seed}.json`;
+  a.download = `tempo-board-seed${state.seed}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

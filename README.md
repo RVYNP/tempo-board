@@ -1,6 +1,6 @@
 # Tempo Board
 
-An animated motion board that runs in the browser, after László Moholy-Nagy's *Dynamik der Gross-Stadt*.
+A motion board that runs in the browser, after László Moholy-Nagy's *Dynamik der Gross-Stadt*.
 
 ![One full loop of a black and off-white board: columns of arrows, halftones, dot fields, op-art lines, gears and TEMPO type scroll down in steps](docs/loop.gif)
 

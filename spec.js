@@ -120,7 +120,7 @@ export function writeSpec(state) {
   for (const key of Object.keys(SPEC_FIELDS)) {
     out[key] = Array.isArray(state[key]) ? [...state[key]] : state[key];
   }
-  return { version: SPEC_VERSION, source: 'dynamik-typophoto', state: out };
+  return { version: SPEC_VERSION, source: 'tempo-board', state: out };
 }
 
 // Returns the known fields of `spec.state`. Throws one error listing every bad value;
